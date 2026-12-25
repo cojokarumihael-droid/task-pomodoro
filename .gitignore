@@ -1,0 +1,8 @@
+/main.js
+/task-pomodoro/
+/dist/
+node_modules/
+.obsidian/
+data.json
+.env*
+.DS_Store

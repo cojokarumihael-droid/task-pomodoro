@@ -1,0 +1,322 @@
+const {Plugin, Notice, Setting, PluginSettingTab, TFile, MarkdownView} = require('obsidian');
+const {cleanTitle, taskAt, tasksInNote} = require('./tasks');
+const Widget = require('./widget');
+const {languages,translate,defaultLanguage} = require('./i18n');
+const {sounds,store,checkFile,Player,extensions} = require('./audio');
+const renderSettings = require('./settings');
+const phases = ['Фокус', 'Перерыв', 'Длинный перерыв'];
+const defaults = [25, 5, 15];
+const validMinutes = n => Number.isInteger(n) && n >= 1 && n <= 180;
+const validVolume = n => Number.isInteger(n) && n >= 0 && n <= 100;
+const validSound = (id,customId) => id==='off' || (id==='custom' && !!customId) || sounds.some(s=>s.id===id);
+
+class Preferences extends PluginSettingTab {
+  constructor(app, owner) {
+    super(app, owner);
+    this.ownerPlugin = owner;
+  }
+  display() {
+    const p = this.ownerPlugin;
+    this.hide();
+    this.containerEl.empty();
+    const parent = this.containerEl.createDiv({cls:'tpf-preferences'});
+    this.dispose = p.renderSettings(parent,() => this.display());
+    new Setting(this.containerEl).setName(p.t('Положение таймера')).addButton(b =>
+      b.setButtonText(p.t('Вернуть в правый нижний угол')).onClick(() => p.show(true)));
+  }
+  hide() { this.dispose?.(); this.dispose = null; }
+}
+
+function restore(data, core) {
+  const minutes = defaults.map((n,i) => validMinutes(data?.minutes?.[i]) ? data.minutes[i] : n);
+  const total = core.duration(0,...minutes);
+  const customId = typeof data?.customId==='string' ? data.customId : '';
+  const customName = customId && typeof data?.customName==='string' ? data.customName : '';
+  const language = typeof data?.language==='string' && Object.hasOwn(languages,data.language) ? data.language : defaultLanguage;
+  const volume = validVolume(data?.volume) ? data.volume : 65;
+  const sound = validSound(data?.sound,customId) ? data.sound : sounds[0].id;
+  const s = {version:4, minutes, language,volume,sound,customId,customName,
+    active:false, task:null, count:0, phase:0, started:0, saved:total, total};
+  const t = data?.task;
+  if (t && typeof t.text === 'string' && t.path) {
+    // Version 1 persisted an idle choice even when the user never started work.
+    if (!data.version && !data.started && !data.phase && !data.count && data.saved === data.total) return s;
+    s.task = {...t, title:cleanTitle(t.text) || 'Задача без названия'};
+  } else if (!data?.active) return s;
+  // A session can be active without a task, including during pauses and breaks.
+  s.active = true;
+  s.phase = [0,1,2].includes(data.phase) ? data.phase : 0;
+  s.count = Number.isInteger(data.count) ? Math.max(0,Math.min(4,data.count)) : 0;
+  s.total = data.total > 0 ? data.total : core.duration(s.phase,...minutes);
+  s.saved = data.saved > 0 ? Math.min(data.saved,s.total) : s.total;
+  s.started = data.started > 0 ? data.started : 0;
+  return s;
+}
+
+module.exports = class TaskPomodoro extends Plugin {
+  async onload() {
+    const bytes = Uint8Array.from(atob('__WASM__'), x => x.charCodeAt(0));
+    this.core = (await WebAssembly.instantiate(bytes)).instance.exports;
+    this.queue = Promise.resolve();
+    this.s = restore(await this.loadData(),this.core);
+    this.languages = languages;
+    this.sounds = sounds;
+    this.extensions = extensions;
+    this.checkFile = checkFile;
+    this.player = new Player();
+    this.preview = new Player();
+    this.items = [];
+    this.note = '';
+    this.request = 0;
+    this.disposed = false;
+    this.preferences = new Preferences(this.app,this);
+    this.addSettingTab(this.preferences);
+    this.addRibbonIcon('timer','Task Pomodoro', () => this.show());
+    this.commandLabels = [];
+    const command = (id,label,handlers) => {
+      const registered = this.addCommand({id,name:this.t(label),...handlers});
+      if (registered) this.commandLabels.push({registered,label});
+    };
+    command('open','Показать таймер',{callback:() => this.show()});
+    command('pick','Выбрать задачу',{callback:() => this.pick()});
+    command('toggle','Старт или пауза',{callback:() => this.toggle()});
+    command('cursor','Выбрать задачу под курсором',{editorCallback:(editor,ctx) => {
+      if (this.s.active) return this.lockNotice();
+      const t = ctx.file && taskAt(editor.getValue(), ctx.file.path, editor.getCursor().line);
+      if (t) this.select(t);
+      else new Notice(this.t('Поставьте курсор на строку «- [ ] Задача»'));
+    }});
+    const {workspace, vault} = this.app;
+    this.registerEvent(vault.on('rename', (file,old) => {
+      const t = this.s.task;
+      if (t && (t.path === old || t.path.startsWith(old+'/'))) {
+        t.path = file.path + t.path.slice(old.length);
+        this.change();
+      } else if (!this.s.active) this.schedule();
+    }));
+    workspace.onLayoutReady(() => {
+      if (this.disposed) return;
+      this.widget = this.createWidget();
+      this.registerDomEvent(window,'focus',() => {
+        if (!this.s.active && !this.note) this.schedule();
+      });
+      for (const event of ['file-open','active-leaf-change']) {
+        this.registerEvent(workspace.on(event, () => this.schedule()));
+      }
+      this.registerEvent(workspace.on('editor-change', (_editor,info) => {
+        if (!this.s.active && info?.file?.path === this.view()?.file?.path) this.schedule(180);
+      }));
+      this.registerEvent(vault.on('modify', file => {
+        if (!this.s.active && file === this.view()?.file) this.schedule(180);
+      }));
+      this.registerInterval(window.setInterval(() => this.tick(), 400));
+      this.tick();
+      this.widget.draw();
+      if (!this.s.active) void this.refresh();
+    });
+  }
+  createWidget() { return new Widget(this); }
+  t(key,language=this.s.language) { return translate(language,key); }
+  title(task) { return task.title==='Задача без названия' ? this.t(task.title) : task.title; }
+  renderSettings(parent,close,onLanguage) { return renderSettings(parent,this,close,onLanguage); }
+  onunload() {
+    this.disposed = true;
+    this.invalidate();
+    this.widget?.destroy();
+    this.preferences?.hide();
+    this.preview?.stop();
+    this.player?.stop();
+  }
+  view() {
+    const workspace = this.app.workspace;
+    const active = workspace.getActiveViewOfType(MarkdownView);
+    if (active) return active;
+    // Settings and the sidebar can have focus while a note remains visible.
+    // Only use the selected main tab, never another Markdown tab in the vault.
+    const main = workspace.getMostRecentLeaf?.(workspace.rootSplit)?.view;
+    return main instanceof MarkdownView ? main : null;
+  }
+  persist() {
+    const snapshot = JSON.parse(JSON.stringify(this.s));
+    this.queue = this.queue.then(() => this.saveData(snapshot))
+      .catch(() => { new Notice(this.t('Не удалось сохранить таймер')); return false; });
+  }
+  change() {
+    this.persist();
+    this.widget?.draw();
+  }
+  setMinutes(minutes) {
+    const {language,sound,volume} = this.s;
+    return this.configure({minutes,language,sound,volume});
+  }
+  configure({minutes,language,sound,volume,customId=this.s.customId,customName=this.s.customName}) {
+    if (!Object.hasOwn(languages,language) || !validVolume(volume) || !validSound(sound,customId)) return false;
+    if (!Array.isArray(minutes) || minutes.length !== 3 || !defaults.every((_,i) => validMinutes(minutes[i]))) return false;
+    const s = this.s;
+    const updateReady = !s.started && s.saved === s.total && s.minutes[s.phase] !== minutes[s.phase];
+    if (s.sound!==sound || s.volume!==volume || customId!==s.customId) this.player.stop();
+    if (language !== s.language) {
+      for (const {registered,label} of this.commandLabels) {
+        const old = this.t(label);
+        if (registered.name?.endsWith(old))
+          registered.name = registered.name.slice(0,-old.length)+this.t(label,language);
+      }
+    }
+    Object.assign(s,{language,sound,volume,customId,customName,minutes:[...minutes]});
+    if (updateReady) this.reset(s.phase);
+    else this.change();
+    return true;
+  }
+  async applySettings(options,file) {
+    const old = this.s.customId;
+    if (file !== undefined) {
+      options.customId = file ? Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('') : '';
+      options.customName = file?.name || '';
+      if (file) await store('put',options.customId,file.blob);
+    }
+    if (this.disposed || !this.configure(options)) {
+      if (file) await store('delete',options.customId);
+      return false;
+    }
+    const saved = await this.queue;
+    if (saved === false) return false;
+    if (file !== undefined && old) await store('delete',old).catch(console.warn);
+    return true;
+  }
+  async ring() {
+    const {sound,volume,customId} = this.s;
+    this.preview.stop();
+    if (sound==='off' || volume===0) return;
+    try { await this.player.play(sound,volume,customId); }
+    catch {
+      if (this.disposed) return;
+      new Notice(this.t('Не удалось воспроизвести звук'));
+      if (sound==='custom') await this.player.play(sounds[0].id,volume).catch(()=>{});
+    }
+  }
+  invalidate() {
+    this.request++;
+    window.clearTimeout(this.delay);
+  }
+  schedule(ms=0) {
+    if (this.s.active || this.disposed || !this.widget) return;
+    this.invalidate();
+    this.delay = window.setTimeout(() => this.refresh(),ms);
+  }
+  async refresh() {
+    if (this.s.active || this.disposed) return;
+    this.invalidate();
+    const id = this.request, view = this.view(), file = view?.file;
+    const path = file?.path || '';
+    const current = () => id === this.request && !this.disposed && !this.s.active &&
+      path === (this.view()?.file?.path || '');
+    if (path !== this.note) {
+      this.items = [];
+      this.note = path;
+      this.widget?.closeList();
+    }
+    try {
+      let content = '';
+      if (file && file.extension === 'md') {
+        // Source mode also covers Live Preview and may include unsaved edits.
+        content = view.getMode() === 'source' ? view.editor.getValue() : await this.app.vault.cachedRead(file);
+      }
+      if (!current()) return;
+      this.items = tasksInNote(content,path);
+    } catch (error) {
+      if (!current()) return;
+      this.items = [];
+      console.error('Task Pomodoro',error);
+    }
+    this.widget?.draw();
+  }
+  show(resetPosition=false) { this.widget?.expand(resetPosition); }
+  lockNotice() {
+    this.show();
+    new Notice(this.t('Чтобы выбрать задачу, завершите текущую сессию кнопкой ■.'));
+  }
+  async pick() {
+    if (this.s.active) return this.lockNotice();
+    this.show();
+    await this.refresh();
+    if (!this.s.active && this.items.length) this.widget?.openList();
+  }
+  begin(task=null) {
+    this.invalidate();
+    this.s.active = true;
+    this.s.task = task;
+    this.items = [];
+    this.widget?.closeList();
+  }
+  select(t) {
+    if (this.s.active || this.disposed) return;
+    if (t.path !== this.view()?.file?.path) return this.refresh();
+    this.begin({...t});
+    this.change();
+    this.show();
+  }
+  finish() {
+    this.player.stop();
+    this.invalidate();
+    Object.assign(this.s, {active:false,task:null,count:0});
+    this.widget?.closeList();
+    this.reset(0);
+    return this.refresh();
+  }
+  async jump() {
+    const t = this.s.task;
+    if (!t) return;
+    const file = this.app.vault.getAbstractFileByPath(t.path);
+    if (!(file instanceof TFile)) return new Notice(this.t('Заметка не найдена'));
+    try {
+      const view = this.view();
+      const content = view?.file === file && view.getMode() === 'source'
+        ? view.editor.getValue() : await this.app.vault.cachedRead(file);
+      if (this.disposed || this.s.task !== t) return;
+      const matches = tasksInNote(content,t.path).filter(item => item.text === t.text);
+      const found = matches.find(item => item.line === t.line) || (matches.length === 1 && matches[0]);
+      if (!found) return new Notice(this.t('Задача изменилась или закрыта. Таймер продолжает работу.'));
+      if (found.line !== t.line) { t.line = found.line; this.persist(); }
+      await this.app.workspace.getLeaf(false).openFile(file,{eState:{line:t.line}});
+    } catch { new Notice(this.t('Не удалось открыть заметку')); }
+  }
+  reset(phase) {
+    const total = this.core.duration(phase,...this.s.minutes);
+    Object.assign(this.s,{phase,total,saved:total,started:0});
+    this.change();
+  }
+  skip() {
+    this.player.stop();
+    if (!this.s.phase) return;
+    if (this.s.phase === 2) this.s.count = 0;
+    this.reset(0);
+  }
+  left(now) {
+    const s = this.s;
+    return this.core.remaining(s.total,s.saved,s.started,now);
+  }
+  toggle() {
+    const now = Date.now(), s = this.s;
+    if (!s.active) this.begin();
+    if (s.started) {
+      if (!this.left(now)) return this.tick();
+      s.saved = this.left(now);
+      s.started = 0;
+    } else { this.player.stop(); s.started = now; }
+    this.change();
+  }
+  tick() {
+    const s = this.s;
+    if (!s.active) return;
+    if (s.started && !this.left(Date.now())) {
+      const next = this.core.next_phase(s.phase,s.count);
+      if (!s.phase) s.count++;
+      else if (s.phase === 2) s.count = 0;
+      this.reset(next);
+      void this.ring();
+      const prefix = s.task ? this.title(s.task)+'\n' : '';
+      new Notice(prefix+(next ? this.t('Фокус завершён.')+' '+this.t(phases[next])+' · '+s.minutes[next]+' '+this.t('мин') : this.t('Отдых окончен. Можно начать фокус.')),9000);
+    }
+    this.widget?.paint();
+  }
+};

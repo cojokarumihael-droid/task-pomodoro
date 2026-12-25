@@ -1,0 +1,13 @@
+{
+  "name": "task-pomodoro",
+  "version": "1.4.1",
+  "private": true,
+  "description": "Floating Pomodoro timer for Obsidian with optional task links.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.cjs . --prebuilt",
+    "build:rust": "node build.cjs .",
+    "test": "node --test tasks.test.cjs && node test.cjs ."
+  },
+  "engines": { "node": ">=18" }
+}

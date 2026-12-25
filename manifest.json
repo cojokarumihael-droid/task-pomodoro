@@ -1,0 +1,5 @@
+{
+ "id":"task-pomodoro","name":"Task Pomodoro","version":"1.4.1",
+ "minAppVersion":"1.5.0","description":"Start a floating Pomodoro timer or link it to a task in the current note.",
+ "author":"cojokarumihael-droid","isDesktopOnly":false
+}

@@ -1,0 +1,63 @@
+# Task Pomodoro
+
+A floating Pomodoro timer for Obsidian. Start a focus session with one click, or link it to an unchecked task in the current note. Switch notes while you work. The timer keeps counting down and the selected task stays pinned.
+
+[Download the latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest) · [Руководство на русском](README.ru.md)
+
+## Install
+
+1. Download **task-pomodoro.zip** from the [latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest).
+2. Extract it into the `.obsidian/plugins/` folder inside your vault. Check that `.obsidian/plugins/task-pomodoro/main.js` exists alongside `manifest.json` and `styles.css`.
+3. Restart Obsidian and enable **Task Pomodoro** under **Settings → Community plugins**.
+
+To update manually, replace the three plugin files and keep your existing `data.json`. Disable and re-enable the plugin to load the new version.
+
+## Use the timer
+
+Click **Start** to work without a task. Drag the header to move the timer. Minimize it to show only the countdown. Click the countdown or the timer icon in the ribbon to expand it.
+
+To work on a specific task, open a note with a Markdown checklist.
+
+```markdown
+- [ ] Draft the introduction
+- [ ] Review the figures
+```
+
+Click **Choose a task**, pick a line, then click **Start**. The picker appears only when the current note has open tasks. It reads the note itself and skips query results from other files. Click the pinned title to return to the original note. Use the square stop button to end the session and clear the link. Your checkboxes stay unchanged.
+
+## Settings
+
+The gear opens settings. Click **Save** to apply changes.
+
+- **Intervals.** Defaults are 25 minutes of focus, 5 minutes of rest and a 15-minute break after every fourth session. Each interval starts manually. Changing the duration preserves an interval already in progress, including a paused one.
+- **Alerts.** Preview five built-in sounds, adjust volume, select silent mode or import one local audio file up to 5 MB. Alerts play up to the first 15 seconds at the end of work and rest intervals. Obsidian must be open to play alerts.
+- **Language.** English is the default. Arabic, Chinese (Simplified), French, German, Hindi, Japanese, Portuguese, Russian and Spanish are also available.
+
+## Privacy and storage
+
+The plugin works offline and requires no account. It sends no analytics or network requests. It reads the active note to find tasks and never edits it. The current session, settings and any pinned task's original text, file path and line number are stored in the plugin's `data.json`. If you publish your vault, exclude this file.
+
+For a custom alert, the file picker lets you select an audio file outside the vault. The plugin stores a copy in local IndexedDB on this device. Only its name and identifier go into the settings file. Import the sound again on other devices.
+
+## Build and test
+
+With Node.js 18 or later, run the following from the repository root. There are no npm dependencies.
+
+```sh
+npm run build
+npm test
+```
+
+This bundles the included `timer.wasm`, JavaScript modules and WAV files into `main.js`. To rebuild the timer from Rust source, install Rust with rustup and run:
+
+```sh
+rustup target add wasm32-unknown-unknown
+npm run build:rust
+npm test
+```
+
+The tests use a simulated Obsidian API. Development testing focused on desktop Obsidian on Windows. Mobile behavior has not been verified.
+
+## License
+
+Plugin code is available under the [MIT License](LICENSE). The five bundled sound effects are from Kenney’s Interface Sounds pack under [CC0 1.0](sounds/CREDITS.md).

@@ -1,0 +1,163 @@
+.tpf-widget {
+  --tpf-tint:var(--color-orange, #eb9944);
+  --tpf-soft:color-mix(in srgb,var(--tpf-tint) 14%,var(--background-primary));
+  --tpf-ink:color-mix(in srgb,var(--tpf-tint) 74%,var(--text-normal));
+  position:fixed;
+  z-index:var(--layer-status-bar,15);
+  width:min(288px,calc(100vw - 12px));
+  padding:12px 14px 14px;
+  max-height:calc(100vh - 52px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  box-sizing:border-box;
+  border:1px solid var(--background-modifier-border-hover);
+  border-radius:16px;
+  box-shadow:0 7px 28px rgba(0,0,0,.20),0 2px 5px rgba(0,0,0,.08);
+  background:var(--background-primary);
+  color:var(--text-normal);
+  font:normal 14px/1.4 var(--font-interface);
+  text-align:left;
+  user-select:none;
+  -webkit-app-region:no-drag;
+}
+.tpf-widget.is-rest-tpf {--tpf-tint:var(--color-green,#48bd91)}
+.tpf-widget.is-small-tpf {width:auto;padding:6px 9px;border-radius:24px}
+.tpf-widget button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  margin:0; box-sizing:border-box; height:auto; min-height:0; min-width:0;
+  padding:0; border:0; box-shadow:none; background:transparent; cursor:pointer;
+  color:inherit; line-height:1.35; font-family:inherit; font-weight:500; font-size:13px;
+  white-space:normal; border-radius:8px; text-transform:none; letter-spacing:normal;
+}
+.tpf-widget button:hover {background:var(--background-modifier-hover);box-shadow:none}
+.tpf-widget button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px}
+.tpf-widget .tpf-icon {display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tpf-widget .tpf-icon svg {width:16px;height:16px;stroke-width:1.85}
+.tpf-widget .tpf-header,.tpf-widget .tpf-note,.tpf-widget .tpf-controls,
+.tpf-widget .tpf-empty,.tpf-widget .tpf-actions,.tpf-widget .tpf-dots {
+  display:flex;align-items:center;gap:8px;
+}
+.tpf-widget .tpf-header {cursor:grab;touch-action:none}
+.tpf-widget .tpf-header:active {cursor:grabbing}
+.tpf-widget .tpf-header>.tpf-icon {color:var(--tpf-ink)}
+.tpf-widget .tpf-header>.tpf-icon svg {width:19px;height:19px}
+.tpf-widget .tpf-brand {font-weight:650;flex:1;font-size:14px}
+.tpf-widget .tpf-duration,.tpf-widget .tpf-mini,.tpf-widget .tpf-time {
+  font-variant-numeric:tabular-nums; font-weight:650; letter-spacing:-.03em;
+}
+.tpf-widget .tpf-duration {font-size:17px;color:var(--text-normal)}
+.tpf-widget .tpf-mini {padding:2px 4px;font-size:15px}
+.tpf-widget .tpf-tool {width:26px;height:26px;flex:none;color:var(--text-muted)}
+.tpf-widget .tpf-tool:hover {color:var(--text-normal)}
+.tpf-widget .tpf-dots {gap:4px}
+.tpf-widget .tpf-dot,.tpf-widget .tpf-done {
+  width:7px;height:7px;border-radius:50%;background:var(--background-modifier-border-hover);
+}
+.tpf-widget .tpf-done {background:var(--tpf-tint)}
+.tpf-widget .tpf-note {margin:7px 0 12px 1px;color:var(--text-muted);font-size:12px;gap:6px}
+.tpf-widget .tpf-filename {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpf-widget .tpf-note svg {width:13px;height:13px}
+.tpf-widget .tpf-run {
+  background:var(--tpf-soft);color:var(--tpf-ink);font-weight:600;
+  min-height:35px;padding:8px 11px;border-radius:9px;
+}
+.tpf-widget .tpf-run:hover {
+  background:color-mix(in srgb,var(--tpf-tint) 24%,var(--background-primary));
+}
+.tpf-widget .tpf-pick {
+  width:100%;justify-content:flex-start;gap:8px;color:var(--text-muted);
+  margin-top:10px;padding:7px 6px;font-size:12px;
+}
+.tpf-widget .tpf-pick:hover,.tpf-widget .tpf-pick[aria-expanded="true"] {
+  color:var(--text-normal);background:var(--background-modifier-hover);
+}
+.tpf-widget .tpf-badge {margin-left:auto;font-variant-numeric:tabular-nums}
+.tpf-widget .tpf-empty {
+  font-size:13px;color:var(--text-muted);background:var(--background-secondary);
+  padding:9px 11px;border-radius:9px;margin-top:9px;
+}
+.tpf-widget .tpf-panel {margin-top:7px}
+.tpf-widget .tpf-search {width:100%;margin:3px 0 6px;font-size:13px}
+.tpf-widget .tpf-results {max-height:min(250px,38vh);overflow:auto;overscroll-behavior:contain}
+.tpf-widget .tpf-item,.tpf-widget .tpf-task {
+  width:100%;text-align:left;justify-content:space-between;padding:9px;
+}
+.tpf-widget .tpf-item+.tpf-item {margin-top:2px}
+.tpf-widget .tpf-line {white-space:nowrap;color:var(--text-muted);font-size:11px}
+.tpf-widget .tpf-task {margin:6px -4px;padding:4px;width:calc(100% + 8px);font-weight:500;font-size:14px}
+.tpf-widget .tpf-choice,.tpf-widget .tpf-taskname {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
+  overflow:hidden;overflow-wrap:anywhere;white-space:normal;
+}
+.tpf-widget .tpf-taskname {-webkit-line-clamp:2}
+.tpf-widget .tpf-item>.tpf-icon,.tpf-widget .tpf-task>.tpf-icon {color:var(--text-muted)}
+.tpf-widget .tpf-item:hover>.tpf-icon,.tpf-widget .tpf-task:hover>.tpf-icon {color:var(--tpf-ink)}
+.tpf-widget .tpf-controls {margin:3px 0 10px;gap:6px;flex-wrap:wrap}
+.tpf-widget .tpf-ready {margin:10px 0 0}
+.tpf-widget .tpf-ready .tpf-run {min-width:104px}
+.tpf-widget .tpf-ready .tpf-time {font-size:34px}
+.tpf-widget .tpf-time {font-size:30px;line-height:1.18;margin-right:auto}
+.tpf-widget .tpf-track {height:4px;border-radius:6px;overflow:hidden;background:var(--background-modifier-border)}
+.tpf-widget .tpf-fill {height:100%;background:var(--tpf-tint);border-radius:6px}
+.tpf-widget .tpf-actions {margin-top:10px;justify-content:flex-end}
+.tpf-widget .tpf-secondary {color:var(--text-muted);padding:5px 8px;font-size:12px}
+.tpf-widget .tpf-warning {font-size:13px;margin-top:12px}
+.tpf-widget .tpf-tools {display:flex;align-items:center;gap:1px}
+.tpf-widget .tpf-settings {margin:10px 0 0;padding:0;border:0}
+.tpf-widget .tpf-field {
+  display:grid;grid-template-columns:1fr 65px 27px;gap:8px;
+  align-items:center;margin:0 0 7px;font-size:13px;
+}
+.tpf-widget .tpf-field input.tpf-minutes {
+  margin:0;width:100%;min-width:0;height:30px;padding:3px 5px;
+  border-radius:7px;font-size:14px;text-align:center;font-variant-numeric:tabular-nums;
+}
+.tpf-widget .tpf-unit,.tpf-widget .tpf-hint {font-size:12px;color:var(--text-muted)}
+.tpf-widget .tpf-hint:empty {display:none}
+.tpf-widget .tpf-error {color:var(--text-error)}
+.tpf-widget .tpf-settings .tpf-actions {margin-top:12px}
+
+/* Settings are shared by the floating timer and Obsidian's plugin settings tab. */
+.tpf-widget:has(.tpf-settings) {width:min(310px,calc(100vw - 12px))}
+.tpf-widget .tpf-brand {overflow-wrap:anywhere}
+.tpf-widget .tpf-controls button.tpf-run {padding-inline:9px}
+.tpf-widget .tpf-controls:not(.tpf-ready) .tpf-run {max-width:calc(100% - 122px)}
+.tpf-widget .tpf-settings {margin-top:9px}
+.tpf-preferences {max-width:405px;margin:8px 0 24px;color:var(--text-normal)}
+.tpf-preferences .tpf-field {display:grid;grid-template-columns:1fr 80px 30px;align-items:center;gap:10px;margin-bottom:8px}
+.tpf-preferences .tpf-field input {width:100%;text-align:center}
+.tpf-preferences .tpf-actions {display:flex;gap:8px;justify-content:end;margin-top:14px}
+.tpf-preferences .tpf-icon {display:inline-flex;margin-right:4px}
+.tpf-preferences .tpf-icon svg {width:15px;height:15px}
+.tpf-preferences .tpf-run {background:var(--interactive-accent);color:var(--text-on-accent)}
+.tpf-preferences .tpf-hint {color:var(--text-muted);font-size:13px}
+.tpf-preferences .tpf-error {color:var(--text-error)}
+.tpf-settings [hidden] {display:none!important}
+.tpf-settings .tpf-group {border-top:1px solid var(--background-modifier-border);margin-top:10px;padding-top:10px}
+.tpf-settings .tpf-field:last-child {margin:0}
+.tpf-settings .tpf-locale,.tpf-settings .tpf-audio-row,.tpf-settings .tpf-level,
+.tpf-settings .tpf-upload-row {display:flex;align-items:center;gap:8px;font-size:13px}
+.tpf-settings .tpf-locale,.tpf-settings .tpf-upload-row {justify-content:space-between}
+.tpf-settings .tpf-select {
+  min-width:0;font-size:13px;border-radius:7px;padding-block:3px;
+  height:31px;text-overflow:ellipsis;max-width:100%;color:var(--text-normal);
+  background-color:var(--background-secondary);border:1px solid var(--background-modifier-border);
+}
+.tpf-settings .tpf-locale .tpf-select {width:55%}
+.tpf-settings .tpf-audio-row .tpf-select {flex:1}
+.tpf-settings .tpf-audio-title {font-weight:600;font-size:13px;margin-bottom:6px}
+.tpf-widget .tpf-settings .tpf-preview {width:32px;height:31px;color:var(--tpf-ink);background:var(--tpf-soft)}
+.tpf-widget .tpf-settings .tpf-preview:hover {color:var(--text-normal)}
+.tpf-settings button:disabled {opacity:.5;cursor:default}
+.tpf-settings .tpf-level {margin:9px 0 5px;font-size:12px}
+.tpf-settings input[type=range].tpf-volume {min-width:0;margin:0;flex:1;width:80px;accent-color:var(--interactive-accent)}
+.tpf-settings .tpf-percent {min-width:35px;text-align:right;font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.tpf-widget .tpf-upload-row button.tpf-secondary {color:var(--text-normal);padding-left:1px}
+.tpf-settings .tpf-hint:not(:empty) {margin-top:4px;line-height:1.35}
+.tpf-widget .tpf-settings .tpf-hint {font-size:11px}
+.tpf-widget .tpf-time,.tpf-widget .tpf-duration,.tpf-widget .tpf-mini,
+.tpf-settings .tpf-minutes,.tpf-settings .tpf-percent {direction:ltr;unicode-bidi:isolate}
+.tpf-widget[dir=rtl] {text-align:right}
+.tpf-widget[dir=rtl] .tpf-time,.tpf-widget[dir=rtl] .tpf-badge {margin-left:auto;margin-right:0}
+.tpf-widget[dir=rtl] .tpf-task,.tpf-widget[dir=rtl] .tpf-item {text-align:start}
+.tpf-settings[dir=rtl] .tpf-percent {text-align:left}

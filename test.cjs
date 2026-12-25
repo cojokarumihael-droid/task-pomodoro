@@ -1,0 +1,317 @@
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+const load = Module._load;
+let now = 100000;
+Date.now = () => now;
+global.window = {setInterval(){},setTimeout,clearTimeout};
+class Stub {}
+Module._load = function (id,...args) {
+  if (id==='obsidian') return {Plugin:Stub,PluginSettingTab:Stub,Notice:Stub,MarkdownView:Stub};
+  return load.call(this,id,...args);
+};
+const Plugin = require(require('node:path').resolve(process.argv[2]||'task-pomodoro','main.js'));
+Module._load = load;
+const delay = () => new Promise(resolve => setTimeout(resolve,10));
+async function create(initial) {
+  const p = new Plugin();
+  const ctx = {data:initial, reads:0, rings:0, events:{}};
+  const on = (name,fn) => {ctx.events[name] = fn;};
+  for (const fn of ['registerEvent','registerDomEvent','registerInterval','addCommand','addRibbonIcon','addSettingTab']) p[fn] = () => {};
+  p.createWidget = () => ({draw(){},paint(){},expand(){},closeList(){},openList(){},destroy(){}});
+  p.ring = async () => { ctx.rings++; };
+  p.loadData = () => ctx.data;
+  p.saveData = d => {ctx.data = d;};
+  p.app = {
+    vault:{on, cachedRead:file => {ctx.reads++; return file.body;}},
+    workspace:{on,onLayoutReady:fn=>fn(),getActiveViewOfType:()=>ctx.view}
+  };
+  ctx.open = (path,body,mode='source') => {
+    ctx.view = path ? {file:{path,extension:'md',body}, getMode:()=>mode, editor:{getValue(){ctx.reads++;return body;}}} : null;
+    ctx.events['file-open']?.(ctx.view?.file);
+    ctx.events['active-leaf-change']?.();
+  };
+  ctx.open('A.md','- [x] Done\n- [ ] Первая [date:: 2025-01-01] <!-- weekly:abc -->\n- [ ] Вторая');
+  await p.onload();
+  return {p,ctx};
+}
+
+async function testPreferences() {
+  const {p,ctx} = await create();
+  for (const code of ['ru','en','es','fr','de','pt','zh','ja','hi','ar']) {
+    assert.ok(p.languages[code],code);
+  }
+  assert.equal(p.s.language,'en');
+  assert.equal(p.t('Пауза'),'Pause');
+  assert.equal(p.t('Начать'),'Start');
+  for (const language of [undefined,'xx','constructor',...Object.keys(p.languages)]) {
+    const {p:loaded} = await create({version:4,language});
+    assert.equal(loaded.s.language,Object.hasOwn(p.languages,language) ? language : 'en');
+    if (language==='ru') assert.equal(loaded.t('Пауза'),'Пауза');
+    loaded.onunload();
+  }
+  assert.equal(p.s.volume,65);
+  assert.equal(p.s.customName,'');
+  assert.equal(p.sounds.length,5);
+  assert.equal(p.s.sound,p.sounds[0].id);
+  assert.equal(new Set(p.sounds.map(sound=>sound.id)).size,5);
+  for (const {id,name,src} of p.sounds) {
+    assert.equal(typeof id,'string');
+    assert.ok(id && id!=='off');
+    assert.ok(typeof name==='string' && name.trim());
+    assert.match(src,/^data:audio\/[^,]+,.+/);
+  }
+
+  const english = {minutes:[25,5,15],language:'en',sound:'off',volume:35};
+  const initial = structuredClone(p.s);
+  for (const bad of [
+    {language:'xx'},{language:''},{language:'constructor'},
+    {sound:'missing-sound'},{sound:''},{volume:-1},{volume:101},
+    {volume:NaN},{volume:'35'},{minutes:[25,0,15]}
+  ]) {
+    assert.equal(p.configure({...english,...bad}),false);
+    assert.deepEqual(p.s,initial);
+  }
+  assert.equal(p.configure(english),true);
+  assert.match(p.t('Пауза'),/^pause$/i);
+  await p.queue;
+  assert.equal(ctx.data.language,'en');
+  assert.equal(ctx.data.volume,35);
+  assert.equal(ctx.data.sound,'off');
+  p.select(p.items[0]);
+  p.toggle();
+  const start = now;
+  now += 60000;
+  const spanish = {minutes:[20,4,10],language:'es',sound:p.sounds[4].id,volume:80};
+  assert.equal(p.configure(spanish),true);
+  assert.match(p.t('Пауза'),/^pausa(r)?$/i);
+  assert.equal(p.s.started,start);
+  assert.equal(p.left(now),24*60000);
+  assert.equal(ctx.rings,0);
+  await p.queue;
+  p.onunload();
+  now += 1500;
+  const {p:q,ctx:after} = await create(ctx.data);
+  for (const [key,value] of Object.entries(spanish)) assert.deepEqual(q.s[key],value);
+  assert.match(q.t('Пауза'),/^pausa(r)?$/i);
+  assert.equal(q.s.task.title,'Первая');
+  assert.equal(q.s.started,start);
+  assert.equal(q.left(now),24*60000-1500);
+  assert.equal(after.rings,0);
+  now += q.left(now);
+  q.tick(); q.tick();
+  assert.equal(after.rings,1);
+  assert.equal(q.s.total,4*60000);
+  q.toggle();
+  now += 4*60000;
+  q.tick(); q.tick();
+  assert.equal(after.rings,2);
+  assert.equal(q.s.total,20*60000);
+  console.log('PASS: languages, audio choices, configuration, recovery and one alert per phase');
+}
+
+async function testMinutes() {
+  const {p,ctx} = await create();
+  const minute = 60000;
+  assert.equal(p.setMinutes([1,180,15]),true);
+  await p.queue;
+  assert.deepEqual(ctx.data.minutes,[1,180,15]);
+  assert.equal(p.s.task,null);
+  p.select(p.items[0]);
+  assert.equal(p.s.total,minute);
+  assert.equal(p.setMinutes([30,6,20]),true);
+  assert.equal(p.s.total,30*minute);
+  assert.equal(p.s.saved,30*minute);
+  const ready = structuredClone(p.s);
+  for (const invalid of [null,[],[15,5],[15,5,10,1],[0,5,10],[15,181,10],
+    [15,5,1.5],['15',5,10],[15,NaN,10],[15,5,Infinity]]) {
+    assert.equal(p.setMinutes(invalid),false);
+    assert.deepEqual(p.s,ready);
+  }
+  p.toggle();
+  const started = p.s.started;
+  now += 2*minute;
+  assert.equal(p.setMinutes([10,3,12]),true);
+  assert.equal(p.s.started,started);
+  assert.equal(p.s.total,30*minute);
+  assert.equal(p.left(now),28*minute);
+  p.toggle();
+  assert.equal(p.setMinutes([40,7,18]),true);
+  now += minute;
+  assert.equal(p.s.started,0);
+  assert.equal(p.s.total,30*minute);
+  assert.equal(p.left(now),28*minute);
+  await p.queue;
+  const {p:restored} = await create(ctx.data);
+  assert.deepEqual(restored.s.minutes,[40,7,18]);
+  assert.deepEqual(restored.s.task,ready.task);
+  assert.equal(restored.left(now),28*minute);
+  for (let i=1;i<=4;i++) {
+    restored.toggle();
+    now += restored.s.saved;
+    restored.tick();
+    assert.equal(restored.s.total,(i===4 ? 18 : 7)*minute);
+    restored.skip();
+    assert.equal(restored.s.total,40*minute);
+  }
+  console.log('PASS: duration validation, idle, running, paused, reload, custom work and breaks');
+}
+
+async function testFreeTimer() {
+  const minute = 60000;
+  let {p,ctx} = await create();
+  assert.equal(p.s.task,null);
+  assert.equal(p.s.total,25*minute);
+  assert.equal(p.s.saved,p.s.total);
+  ctx.open('Empty.md','Нет задач');
+  await delay();
+  assert.deepEqual(p.items,[]);
+  assert.equal(p.setMinutes([20,4,12]),true);
+  assert.equal(p.s.total,20*minute);
+  assert.equal(p.s.saved,p.s.total);
+  let reads = ctx.reads, tab = 0;
+  const switchTab = async () => {
+    ++tab;
+    ctx.open('Note'+tab+'.md','- [ ] Задача '+tab,tab%2 ? 'preview' : 'source');
+    await delay();
+    ctx.events['editor-change'](ctx.view.editor,ctx.view);
+    ctx.events.modify(ctx.view.file);
+    assert.equal(ctx.reads,reads);
+    assert.equal(p.s.task,null);
+  };
+  const reload = async () => {
+    await p.queue;
+    p.onunload();
+    ({p,ctx} = await create(ctx.data));
+    reads = 0;
+    assert.equal(ctx.reads,0);
+    assert.equal(p.s.task,null);
+  };
+  p.toggle();
+  assert.equal(p.s.started,now);
+  now += minute;
+  await switchTab();
+  assert.equal(p.setMinutes([24,6,14]),true);
+  await reload();
+  now += minute;
+  assert.equal(p.left(now),18*minute);
+  p.toggle();
+  assert.equal(p.setMinutes([30,7,16]),true);
+  await switchTab();
+  await reload();
+  now += minute;
+  assert.equal(p.s.started,0);
+  assert.equal(p.left(now),18*minute);
+  assert.deepEqual(p.s.minutes,[30,7,16]);
+  for (let i=1;i<=4;i++) {
+    p.toggle();
+    now += p.s.saved;
+    p.tick();
+    assert.equal(p.s.phase,i===4 ? 2 : 1);
+    assert.equal(p.s.count,i);
+    assert.equal(p.s.total,(i===4 ? 16 : 7)*minute);
+    await switchTab();
+    if (i===4) {
+      await reload();
+      assert.equal(p.s.phase,2);
+      assert.equal(p.s.count,4);
+    }
+    p.toggle();
+    await switchTab();
+    now += p.s.total;
+    p.tick();
+    assert.equal(p.s.phase,0);
+    assert.equal(p.s.total,30*minute);
+    assert.equal(p.s.started,0);
+  }
+  assert.equal(p.s.count,0);
+  await switchTab();
+  await new Promise(resolve => setTimeout(resolve,200));
+  assert.equal(ctx.reads,0);
+  await p.finish();
+  assert.equal(p.s.task,null);
+  assert.equal(p.s.started,0);
+  assert.equal(p.s.total,30*minute);
+  assert.equal(p.s.saved,p.s.total);
+  assert.deepEqual(p.items.map(t=>t.title),['Задача '+tab]);
+  p.select(p.items[0]);
+  assert.equal(p.s.task.path,'Note'+tab+'.md');
+  console.log('PASS: free timer, settings, reload, tab switches, breaks, finish and select');
+}
+
+(async () => {
+  await testPreferences();
+  await testMinutes();
+  await testFreeTimer();
+  const {p,ctx} = await create();
+  assert.deepEqual(p.items.map(t=>t.title),['Первая','Вторая']);
+  ctx.open('B.md','- [x] Done');
+  await delay();
+  assert.deepEqual(p.items,[]);
+  ctx.open(null);
+  await delay();
+  assert.deepEqual(p.items,[]);
+  ctx.open('C.md','- [ ] Основная','preview');
+  await delay();
+  assert.equal(p.items[0].title,'Основная');
+  p.select(p.items[0]);
+  const before = ctx.reads;
+  const switchTab = async () => {
+    ctx.open('Other.md','- [ ] Чужая задача');
+    ctx.events['editor-change'](ctx.view.editor,ctx.view);
+    ctx.events.modify(ctx.view.file);
+    await delay();
+    assert.equal(p.s.task.path,'C.md');
+    assert.equal(ctx.reads,before);
+    assert.equal(p.items.length,0);
+  };
+  await switchTab();
+  p.toggle(); now += 12345;
+  await switchTab();
+  assert.equal(p.left(now),1487655);
+  p.toggle(); now += 60000;
+  await switchTab();
+  assert.equal(p.left(now),1487655);
+  p.toggle(); await p.queue; now += 1000;
+  const restored = await create(ctx.data);
+  assert.equal(restored.ctx.reads,0);
+  assert.equal(restored.p.left(now),1486655);
+  assert.equal(restored.p.s.task.path,'C.md');
+  for (let i=1;i<=4;i++) {
+    if (!p.s.started) p.toggle();
+    now += 1600000; p.tick(); p.tick();
+    assert.equal(p.s.count,i);
+    assert.equal(p.s.total,i===4 ? 900000 : 300000);
+    assert.equal(p.s.started,0);
+    p.toggle();
+    await switchTab();
+    now += 900000; p.tick();
+    assert.equal(p.s.phase,0);
+  }
+  assert.equal(p.s.count,0);
+  await p.finish();
+  assert.equal(p.items[0].title,'Чужая задача');
+  // Resolve a preview read after another note was opened and pinned.
+  let done;
+  ctx.open('Slow.md',new Promise(resolve => {done=resolve;}),'preview');
+  await delay();
+  ctx.open('Fast.md','- [ ] Новая');
+  await delay();
+  p.select(p.items[0]);
+  p.toggle();
+  done('- [ ] Запоздалая');
+  await delay();
+  assert.equal(p.s.task.path,'Fast.md');
+  assert.deepEqual(p.items,[]);
+  assert.ok(p.s.started);
+  ctx.events.rename({path:'Renamed.md'},'Fast.md');
+  assert.equal(p.s.task.path,'Renamed.md');
+  const older = {task:{path:'old.md',text:'Старая [priority:: plan]',line:0},saved:67890,total:1500000,started:0,phase:0,count:0};
+  const old = await create(older);
+  assert.equal(old.p.s.task.title,'Старая');
+  assert.equal(old.p.left(now),67890);
+  assert.equal(old.ctx.reads,0);
+  const idle = await create({...older,saved:1500000});
+  assert.equal(idle.p.s.task,null);
+  assert.equal(idle.p.items.length,2);
+  console.log('PASS: active note, empty state, preview, pin, pause, restore, cycle, stale reads, rename, v1 upgrade');
+})();
