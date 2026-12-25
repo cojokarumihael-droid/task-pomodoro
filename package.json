@@ -1,6 +1,6 @@
 {
   "name": "task-pomodoro",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Floating Pomodoro timer for Obsidian with optional task links.",
   "license": "MIT",

@@ -121,7 +121,7 @@
 .tpf-widget:has(.tpf-settings) {width:min(310px,calc(100vw - 12px))}
 .tpf-widget .tpf-brand {overflow-wrap:anywhere}
 .tpf-widget .tpf-controls button.tpf-run {padding-inline:9px}
-.tpf-widget .tpf-controls:not(.tpf-ready) .tpf-run {max-width:calc(100% - 122px)}
+
 .tpf-widget .tpf-settings {margin-top:9px}
 .tpf-preferences {max-width:405px;margin:8px 0 24px;color:var(--text-normal)}
 .tpf-preferences .tpf-field {display:grid;grid-template-columns:1fr 80px 30px;align-items:center;gap:10px;margin-bottom:8px}
@@ -170,3 +170,130 @@
 .tpf-widget[dir=rtl] .tpf-time,.tpf-widget[dir=rtl] .tpf-badge {margin-left:auto;margin-right:0}
 .tpf-widget[dir=rtl] .tpf-task,.tpf-widget[dir=rtl] .tpf-item {text-align:start}
 .tpf-settings[dir=rtl] .tpf-percent {text-align:left}
+
+/* Shared timer surface. Settings keep Obsidian's own colors. */
+.tpf-settings .tpf-locale+.tpf-locale {margin-top:8px}
+.tpf-widget:not([data-look=settings]) {
+  --face:#383447;--accent:#ffae71;--letter:#faf6ff;--sub:#dfd9ed;
+  --key:#302637;--shade:#ffffff16;--edge:#ffffff23;
+  --text-normal:var(--letter);--text-muted:var(--sub);
+  --background-modifier-hover:var(--shade);--background-modifier-border-hover:var(--edge);
+  --background-secondary:var(--face);--tpf-ink:var(--accent);--tpf-tint:var(--accent);
+  --tpf-soft:var(--shade);--interactive-accent:var(--accent);
+  background:var(--face);color:var(--letter);border-color:var(--edge);
+  box-shadow:0 9px 28px #0c071839,0 1px 4px #11061f30;
+}
+.tpf-widget:not([data-look=settings]):not(.is-small-tpf) {width:min(318px,calc(100vw - 12px));padding:12px 16px;border-radius:18px}
+.tpf-widget .tpf-hero {position:relative;isolation:isolate}
+.tpf-widget .tpf-header {gap:7px;min-height:26px}
+.tpf-widget .tpf-header>.tpf-icon svg {width:17px;height:17px}
+.tpf-widget .tpf-brand {font-size:13px;line-height:1.25}
+.tpf-widget .tpf-dot,.tpf-widget .tpf-done {width:5px;height:5px}
+.tpf-widget .tpf-tools {gap:2px}
+.tpf-widget .tpf-hero .tpf-controls {display:flex;align-items:center;gap:10px;margin:6px 0;min-height:59px}
+.tpf-widget .tpf-hero .tpf-time {font:600 48px/1 "Segoe UI",sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.tpf-widget .tpf-hero .tpf-controls .tpf-run,.tpf-widget.is-small-tpf .tpf-run {
+  padding:0;min-width:0;min-height:0;width:38px;height:38px;flex:none;border-radius:50%;
+  background:var(--accent);color:var(--key);
+}
+.tpf-widget .tpf-controls .tpf-tool {border-radius:50%;width:29px;height:29px;background:var(--shade);color:var(--letter)}
+.tpf-widget .tpf-controls .tpf-tool svg {width:11px;height:11px;fill:currentColor}
+.tpf-widget .tpf-run svg {fill:currentColor;stroke-width:2.2px}
+.tpf-widget .tpf-controls button:hover,.tpf-widget.is-small-tpf .tpf-run:hover {filter:brightness(1.12)}
+.tpf-widget .tpf-controls .tpf-tool:hover {background:color-mix(in srgb,var(--letter) 20%,transparent)}
+.tpf-widget .tpf-controls .tpf-run:focus-visible,.tpf-widget.is-small-tpf .tpf-run:focus-visible {outline:2px solid var(--letter);outline-offset:2px}
+.tpf-widget button.tpf-task {margin:7px -3px -3px;font-size:13px;font-weight:400;gap:7px;color:var(--sub)}
+.tpf-widget .tpf-taskname {flex:1}
+.tpf-widget .tpf-task .tpf-icon svg {width:14px;height:14px}
+.tpf-widget .tpf-task .tpf-icon:last-child {opacity:.6}
+.tpf-widget .tpf-pick {margin:7px -3px -4px;width:calc(100% + 6px)}
+.tpf-widget .tpf-panel .tpf-search {color:var(--letter);background:var(--shade);border-color:var(--edge)}
+.tpf-widget .tpf-panel .tpf-search::placeholder {color:var(--sub)}
+.tpf-widget.is-small-tpf {padding:7px 11px}
+.tpf-widget.is-small-tpf .tpf-header {gap:8px}
+.tpf-widget.is-small-tpf button.tpf-mini {font-size:18px;letter-spacing:-.03em;line-height:1.1}
+.tpf-widget.is-small-tpf button.tpf-run {width:24px;height:24px}
+.tpf-widget.is-small-tpf .tpf-run svg {width:12px;height:12px}
+.tpf-widget.is-small-tpf .tpf-tool {width:21px;height:22px}
+.tpf-widget.is-small-tpf .tpf-tool svg {width:13px;height:13px}
+.tpf-widget[data-look].is-rest-tpf:not([data-look=settings]) {--accent:#96e6c3}
+
+/* Ink: the fine scale tracks elapsed time. */
+.tpf-widget[data-look=Ink] .tpf-track {height:16px;position:relative;background:none;overflow:visible;margin-top:5px}
+.tpf-widget[data-look=Ink] .tpf-fill {background:none}
+.tpf-widget[data-look=Ink] .tpf-track:before,.tpf-widget[data-look=Ink] .tpf-fill:before {
+  content:"";position:absolute;inset:6px 0 0;background:#938aa9;
+  mask:repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 6px) bottom/100% 57% no-repeat,repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 30px);
+}
+.tpf-widget[data-look=Ink] .tpf-fill {position:relative;height:100%}
+.tpf-widget[data-look=Ink] .tpf-fill:before {background:var(--accent)}
+.tpf-widget[data-look=Ink] .tpf-fill:after {content:"";position:absolute;right:-3px;top:0;border:3.5px solid transparent;border-top:5px solid var(--accent)}
+
+/* Flip: only digits that actually change receive an animation. */
+.tpf-widget[data-look=Flip] {
+  --face:#eedec3;--letter:#2e2520;--sub:#4a3c32;--accent:#fc702e;
+  --key:#382014;--edge:#70543a38;--shade:#66422115;
+  background:linear-gradient(165deg,#fff2d9,#e7d4b7);
+  box-shadow:inset 0 2px 2px #fff8,inset 0 -3px 2px #92643a5e,0 5px 0 #988264,0 11px 18px #120d1c4f;
+}
+.tpf-widget[data-look=Flip] .tpf-lamp {width:9px;height:9px;background:var(--accent);border-radius:50%;box-shadow:inset 0 1px 2px #6025108c,0 1px 0 #fff}
+.tpf-widget[data-look=Flip] .tpf-hero .tpf-time,.tpf-widget[data-look=Flip] .tpf-mini {
+  display:inline-flex;gap:2px;align-items:center;justify-content:center;
+  background:#1e1916;padding:4px;border-radius:8px;color:#fff5df;letter-spacing:0;
+  font:bold 41px/1.22 Arial,sans-serif;box-shadow:0 1px 0 #fff9,inset 0 2px 4px #100b08;
+}
+.tpf-widget[data-look=Flip] .tpf-hero .tpf-time:has(>:nth-child(6)) {font-size:34px}
+.tpf-widget .tpf-tile {position:relative;width:.83em;text-align:center;border-radius:.095em;
+  background:linear-gradient(#302e2a,#24211f 49%,#383532 51%,#262422);
+  box-shadow:inset 0 1px 1px #fff3;perspective:120px}
+.tpf-widget .tpf-tile:after {content:"";position:absolute;inset:49% 0 auto;height:1px;background:#160d09aa}
+.tpf-widget .tpf-colon {font-size:.7em;line-height:1}
+.tpf-widget[data-look=Flip] .tpf-hero .tpf-controls {gap:8px;margin-top:10px}
+.tpf-widget[data-look=Flip] .tpf-controls button.tpf-run,.tpf-widget[data-look=Flip] .tpf-controls button.tpf-tool,.tpf-widget[data-look=Flip].is-small-tpf button.tpf-run {
+  border-radius:7px;box-shadow:inset 0 1px 2px #fffa,inset 0 -2px 2px #70301545,0 3px 0 #98461b,0 4px 5px #572d1455}
+.tpf-widget[data-look=Flip] .tpf-controls button.tpf-tool {background:#39342f;color:#f6e9da;box-shadow:inset 0 1px 1px #ffffff60,0 3px 0 #211d19}
+.tpf-widget[data-look=Flip].is-small-tpf {border-radius:12px}
+.tpf-widget[data-look=Flip] button.tpf-mini {font-size:18px;padding:3px;gap:1px;border-radius:5px}
+.tpf-widget[data-look=Flip] .tpf-actions .tpf-run {color:var(--letter)}
+
+/* Landscapes are confined to the right of the controls. */
+.tpf-widget .tpf-art {position:absolute;z-index:-1;inset:-12px -16px auto;height:145px;overflow:hidden;pointer-events:none}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-controls {
+  display:grid;direction:ltr;grid-template-columns:34px 32px;grid-template-rows:48px 34px;
+  gap:5px 10px;justify-content:start;margin:4px 0 7px;
+}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-controls .tpf-time {grid-column:1/3;width:max-content;white-space:nowrap;font-size:39px}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-controls .tpf-run {width:32px;height:32px}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-header {text-shadow:0 1px 3px #130b26}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-header button {color:#fffbff;filter:drop-shadow(0 1px 2px #0c081d)}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-dot {background:#fff4}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-task,.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-pick {margin-top:10px}
+.tpf-widget[data-look=Sprout] {--face:#392b4a;--letter:#fff4e9;--sub:#f2deef;--accent:#ff967d;--edge:#83617c;border-width:2px}
+.tpf-widget[data-look=Sprout]:not(.is-small-tpf),.tpf-widget[data-look=Sprout].is-small-tpf {border-radius:11px}
+.tpf-widget[data-look=Sprout] .tpf-art {left:40%;mask-image:linear-gradient(90deg,transparent,#000 24%),linear-gradient(#000 89%,transparent);mask-composite:intersect}
+.tpf-widget[data-look=Sprout] canvas {image-rendering:pixelated}
+.tpf-widget[data-look=Sprout] .tpf-art canvas {position:absolute;inset:0;width:100%;height:182px}
+.tpf-widget .tpf-tomato {width:18px;height:18px}
+.tpf-widget[data-look=Sprout] .tpf-hero .tpf-controls .tpf-time,.tpf-widget[data-look=Sprout] button.tpf-mini {font-family:Consolas,monospace;font-weight:700}
+.tpf-widget[data-look=Sprout] .tpf-controls button.tpf-run,.tpf-widget[data-look=Sprout] .tpf-controls button.tpf-tool,.tpf-widget[data-look=Sprout].is-small-tpf button.tpf-run {border-radius:6px;box-shadow:0 3px #21182f}
+.tpf-widget[data-look=Tide] {--face:#112c39;--accent:#ffdc99;--sub:#e5f0ee;--letter:#fffbef}
+.tpf-widget[data-look=Tide] .tpf-art {background:linear-gradient(#102635,#386876 56%,#77a8a4);mask-image:linear-gradient(90deg,transparent 24%,#000 71%),linear-gradient(#000 79%,transparent);mask-composite:intersect}
+.tpf-widget[data-look=Tide].is-rest-tpf .tpf-art {background:linear-gradient(#193e56,#b68883 48%,#e7b77b)}
+.tpf-widget[data-look=Tide] .tpf-hero .tpf-controls .tpf-time {font-weight:400;font-size:43px}
+.tpf-widget[data-look=Tide].is-small-tpf {background:linear-gradient(105deg,#112c39,#224b55)}
+@media (prefers-reduced-motion:no-preference) {
+  .tpf-motion .tpf-flap,.tpf-motion .tpf-flap:before,.tpf-motion .tpf-flap:after {
+    position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  }
+  .tpf-motion .tpf-flap {perspective:140px;background:linear-gradient(transparent 50%,#383532 51%,#262422)}
+  .tpf-motion .tpf-flap:before {content:attr(data-old);background:linear-gradient(#302e2a,#24211f 49%,#383532 51%,#262422);animation:tpf-fold .15s ease-in forwards}
+  .tpf-motion .tpf-flap:after {content:attr(data-next);clip-path:inset(50% 0 0);background:linear-gradient(#24211f 49%,#383532 51%,#262422);animation:tpf-unfold .17s .15s ease-out both}
+  .tpf-motion .tpf-kitten {transform-origin:45% 68%;animation:tpf-breathe 3.8s steps(3) infinite}
+  .tpf-motion .tpf-tail {transform-origin:58% 65%;animation:tpf-swish 6s steps(4) infinite}
+  .tpf-motion .tpf-stars {animation:tpf-twinkle 4.5s ease-in-out infinite alternate}
+}
+@keyframes tpf-fold {from {clip-path:inset(0 0 50%)} to {clip-path:inset(0 0 50%);transform:rotateX(-90deg);filter:brightness(.6)}}
+@keyframes tpf-unfold {from {transform:rotateX(90deg);filter:brightness(.6)} to {transform:none}}
+@keyframes tpf-breathe {0%,100% {transform:scaleY(1)} 50% {transform:scaleY(1.045)}}
+@keyframes tpf-swish {0%,38%,68%,100% {transform:none} 53% {transform:rotate(26deg)}}
+@keyframes tpf-twinkle {from {opacity:.35} to {opacity:1}}

@@ -36,6 +36,16 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   const langs = add(locale,'select','select');
   for (const [code,name] of Object.entries(p.languages)) option(langs,code,name);
   langs.value=language;
+  const look = add(form,'label','locale');
+  add(look,'span','field-name','Тема');
+  const theme = add(look,'select','select');
+  for (const name of p.themes.names) option(theme,name,name);
+  theme.value=s.theme;
+  const motionRow = add(form,'label','auto');
+  const animations = add(motionRow,'input','auto-check');
+  animations.type='checkbox';
+  animations.checked=s.animations;
+  add(motionRow,'span','field-name','Анимации');
 
   const fields = add(form,'div','group');
   const inputs = ['Работа','Короткий отдых','Длинный отдых'].map((key,i) => {
@@ -143,7 +153,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   }
   function setBusy(value) {
     busy=value;
-    for (const node of [save,cancel,select,upload,remove,langs,auto,...inputs]) node.disabled=value;
+    for (const node of [save,cancel,select,upload,remove,langs,theme,animations,auto,...inputs]) node.disabled=value;
     updatePlay();
   }
   select.onchange=() => { stopPreview(); clearError(); };
@@ -180,7 +190,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     }
     stopPreview();
     setBusy(true);
-    const options={minutes:inputs.map(input=>input.valueAsNumber),autoMode:auto.checked,language,sound:select.value,volume:Number(volume.value)};
+    const options={minutes:inputs.map(input=>input.valueAsNumber),theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,sound:select.value,volume:Number(volume.value)};
     try {
       const saved=await p.applySettings(options,file);
       if (!disposed && saved) close();

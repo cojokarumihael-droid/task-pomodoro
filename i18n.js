@@ -9,6 +9,8 @@ const defaultLanguage = 'en';
 // The first column contains the Russian keys. Other columns follow languages.
 const codes = Object.keys(languages);
 const rows = [
+  ['Тема','Theme','Tema','Thème','Design','Tema','主题','テーマ','थीम','السمة'],
+  ['Анимации','Animations','Animaciones','Animations','Animationen','Animações','动画','アニメーション','ऐनिमेशन','الحركات'],
   // Timer and breaks
   ['Авторежим','Auto mode','Modo automático','Mode automatique','Automatikmodus','Modo automático','自动模式','自動モード','ऑटो मोड','الوضع التلقائي'],
   ['Автоматически начинать следующий интервал','Start the next interval automatically','Iniciar el siguiente intervalo automáticamente','Démarrer automatiquement le prochain intervalle','Nächstes Intervall automatisch starten','Iniciar o próximo intervalo automaticamente','自动开始下一个时段','次の区間を自動で開始','अगला अंतराल अपने आप शुरू करें','بدء الفترة التالية تلقائيًا'],

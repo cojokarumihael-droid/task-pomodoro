@@ -1,4 +1,4 @@
-# Task Pomodoro 1.5.0
+# Task Pomodoro 1.6.0
 
 English is the default language. Click **Start** to begin a Pomodoro, or **Choose a task** to link it to an open task in the current note. Open **Settings** using the gear icon to change the language, interval lengths, or notification sound. Click **Save** to keep your preferences across updates.
 
@@ -7,6 +7,10 @@ English is the default language. Click **Start** to begin a Pomodoro, or **Choos
 Нажмите «Начать», чтобы запустить обычный Pomodoro. Задача и открытая заметка для этого не нужны. Пауза, перерывы, смена заметок и перезапуск Obsidian сохраняют сессию. Чтобы вернуться к начальному экрану, нажмите «■» и подтвердите завершение.
 
 Плавающее окно появляется в правом нижнем углу основного окна Obsidian. Перетащите его за заголовок. Кнопка «−» сворачивает виджет. Нажмите на свёрнутый таймер или значок секундомера в боковой ленте, чтобы развернуть его.
+
+## Оформление
+
+В настройках выберите тему Sprout (кот у окна, по умолчанию), Ink (шкала времени), Flip (перекидные цифры) или Tide (горы и луна). Смена темы сохраняет отсчёт. В свёрнутом виде можно запустить или приостановить таймер. Снимите галочку «Анимации», чтобы отключить движение. Плагин учитывает и системную настройку уменьшения движения.
 
 ## Язык и звуки
 

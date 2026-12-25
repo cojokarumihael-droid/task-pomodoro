@@ -12,11 +12,14 @@ const sounds = Object.entries(soundFiles).map(([id,name]) => {
   if (wav.toString('ascii',0,4)!=='RIFF' || wav.toString('ascii',8,12)!=='WAVE') throw Error('Not WAV: '+id);
   return {id,name,src:'data:audio/wav;base64,'+wav.toString('base64')};
 });
-for (const name of ['tasks','widget','audio','i18n','settings']) {
+for (const name of ['tasks','widget','audio','i18n','settings','themes']) {
   let source = fs.readFileSync(name+'.js','utf8');
   if (name==='audio') source = source.replace('__SOUNDS__',()=>JSON.stringify(sounds));
   plugin = plugin.replace("require('./"+name+"')", () =>
     "(() => {\nconst module = { exports: {} };\n"+source+"\nreturn module.exports;\n})()");
 }
+const total=Buffer.byteLength(plugin)+fs.statSync('styles.css').size+fs.statSync('manifest.json').size;
+if(total>1000000) throw Error('Plugin exceeds the 1 MB limit: '+total+' bytes');
+console.log('Installed files: '+total+' / 1000000 bytes');
 fs.writeFileSync(out+'/main.js',plugin);
 if (require('node:path').resolve(out) !== process.cwd()) for (const f of ['manifest.json','styles.css']) fs.copyFileSync(f,out+'/'+f);

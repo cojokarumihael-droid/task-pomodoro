@@ -64,6 +64,11 @@ module.exports = class Widget {
     this.disposeSettings?.();
     this.root.remove();
   }
+  visibility() {
+    const s=this.p.s;
+    this.root.classList.toggle('tpf-motion',s.animations && !this.mini && !this.editing &&
+      !this.root.ownerDocument.hidden && (!s.active || !!s.started || s.saved===s.total));
+  }
   place() {
     const r = this.root;
     const maxRight = Math.max(6,window.innerWidth - r.offsetWidth - 6);
@@ -131,10 +136,22 @@ module.exports = class Widget {
     r.replaceChildren();
     r.classList.toggle('is-small-tpf',!!this.mini);
     r.classList.toggle('is-rest-tpf',!!s.phase);
-    this.time = this.fill = null;
-    const header = el(r,'header');
+    this.time = this.fill = this.moon = this.orbit = null;
+    this.display = '';
+    r.dataset.look=this.editing?'settings':s.theme;
+    this.visibility();
+    const hero=this.editing || this.mini ? r : el(r,'hero');
+    if (hero!==r) {
+      p.themes.decorate(hero,s.theme,s.phase);
+      this.moon=hero.querySelector('.tpf-moon');
+      this.orbit=hero.querySelector('.tpf-orbit');
+    }
+    const header = el(hero,'header');
     this.drag(header);
-    icon(header,this.editing ? 'settings' : 'timer');
+    if (this.editing) icon(header,'settings');
+    else if (s.theme==='Sprout') p.themes.tomato(header);
+    else if (s.theme==='Flip') el(header,'lamp');
+    else icon(header,s.theme==='Tide'?'moon':'timer');
     if (this.editing) {
       const heading = el(header,'brand');
       if (s.active) this.time = el(header,'duration');
@@ -149,6 +166,7 @@ module.exports = class Widget {
     } else if (this.mini) {
       this.time = button(header,'mini',null,p.t('Развернуть таймер'),() => this.expand());
       this.time.title = s.task ? p.title(s.task) : 'Pomodoro';
+      button(header,'run',s.started?'pause':'play',p.t(s.started?'Пауза':s.saved<s.total?'Продолжить':'Начать'),()=>p.toggle());
       button(header,'tool','maximize-2',p.t('Развернуть'),() => this.expand());
     } else {
       el(header,'brand',s.active ? p.t(['Фокус','Перерыв','Длинный отдых'][s.phase]) : 'Pomodoro');
@@ -167,7 +185,7 @@ module.exports = class Widget {
         this.root.querySelector('.tpf-minutes')?.select();
       });
       button(tools,'tool','minus',p.t('Свернуть'),() => { this.mini=true; this.closeList(); this.draw(); });
-      this.session(s);
+      this.session(s,hero);
       if (!s.active && p.items.length) this.chooser(typing,scroll);
       else if (!s.active) this.closeList();
     }
@@ -232,18 +250,20 @@ module.exports = class Widget {
     render();
     results.scrollTop = scroll;
   }
-  session(s) {
+  session(s,hero) {
     const p = this.p, r = this.root;
     if (s.task) {
       const jump = button(r,'task',null,p.t('К задаче')+' · '+basename(s.task.path),() => p.jump());
+      icon(jump,'square');
       el(jump,'taskname',p.title(s.task),'span').dir='auto';
       icon(jump,'arrow-up-right');
       jump.title = p.title(s.task)+' · '+basename(s.task.path);
     }
-    const row = el(r,'controls');
+    const row = el(hero,'controls');
     this.time = el(row,'time');
     const label = p.t(s.started ? 'Пауза' : s.saved<s.total ? 'Продолжить' : 'Начать');
-    textButton(row,'run',s.started?'pause':'play',label,() => p.toggle());
+    button(row,'run',s.started?'pause':'play',label,() => p.toggle());
+    if (s.theme==='Ink') this.fill = el(el(hero,'track'),'fill');
     if (!s.active) {
       row.classList.add('tpf-ready');
       return;
@@ -253,7 +273,6 @@ module.exports = class Widget {
       this.confirming = !this.confirming;
       this.draw();
     });
-    this.fill = el(el(r,'track'),'fill');
     if (this.confirming) {
       el(r,'warning',p.t('Завершить сессию и сбросить цикл?'));
       const actions = el(r,'actions');
@@ -268,7 +287,16 @@ module.exports = class Widget {
     const p = this.p;
     if (!this.time) return;
     const ms = p.left(Date.now()), display = clock(p.core.seconds(ms));
-    if (this.time.textContent !== display) this.time.textContent = display;
-    if (this.fill) this.fill.style.width = (ms/p.s.total*100)+'%';
+    if (this.display===display) return;
+    this.display=display;
+    if (!this.editing && p.s.theme==='Flip') p.themes.digits(this.time,display);
+    else this.time.textContent = display;
+    const elapsed=1-ms/p.s.total;
+    if (this.fill) this.fill.style.width = (elapsed*100)+'%';
+    if (this.moon) {
+      const angle=elapsed*Math.PI;
+      this.moon.setAttribute('transform','translate('+(228-18*Math.cos(angle))+' '+(65-5*Math.sin(angle))+')');
+      this.orbit.setAttribute('stroke-dasharray',(100-elapsed*100)+' 100');
+    }
   }
 };

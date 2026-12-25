@@ -4,6 +4,7 @@ const Widget = require('./widget');
 const {languages,translate,defaultLanguage} = require('./i18n');
 const {sounds,store,checkFile,Player,extensions} = require('./audio');
 const renderSettings = require('./settings');
+const themes = require('./themes');
 const phases = ['Фокус', 'Перерыв', 'Длинный перерыв'];
 const defaults = [25, 5, 15];
 const validMinutes = n => Number.isInteger(n) && n >= 1 && n <= 180;
@@ -35,7 +36,8 @@ function restore(data, core) {
   const language = typeof data?.language==='string' && Object.hasOwn(languages,data.language) ? data.language : defaultLanguage;
   const volume = validVolume(data?.volume) ? data.volume : 65;
   const sound = validSound(data?.sound,customId) ? data.sound : sounds[0].id;
-  const s = {version:4, minutes, language,volume,sound,customId,customName,autoMode:data?.autoMode===true,
+  const theme = themes.names.includes(data?.theme) ? data.theme : 'Sprout';
+  const s = {version:5, theme,animations:data?.animations!==false, minutes, language,volume,sound,customId,customName,autoMode:data?.autoMode===true,
     active:false, task:null, count:0, phase:0, started:0, saved:total, total};
   const t = data?.task;
   if (t && typeof t.text === 'string' && t.path) {
@@ -59,6 +61,7 @@ module.exports = class TaskPomodoro extends Plugin {
     this.core = (await WebAssembly.instantiate(bytes)).instance.exports;
     this.queue = Promise.resolve();
     this.s = restore(await this.loadData(),this.core);
+    this.themes = themes;
     this.languages = languages;
     this.sounds = sounds;
     this.extensions = extensions;
@@ -109,9 +112,13 @@ module.exports = class TaskPomodoro extends Plugin {
       this.registerEvent(vault.on('modify', file => {
         if (!this.s.active && file === this.view()?.file) this.schedule(180);
       }));
-      this.registerInterval(window.setInterval(() => this.tick(), 400));
+      this.registerDomEvent(document,'visibilitychange',() => {
+        this.widget.visibility();
+        if (!document.hidden) this.tick();
+      });
       this.tick();
       this.widget.draw();
+      this.scheduleTick();
       if (!this.s.active) void this.refresh();
     });
   }
@@ -121,6 +128,7 @@ module.exports = class TaskPomodoro extends Plugin {
   renderSettings(parent,close,onLanguage) { return renderSettings(parent,this,close,onLanguage); }
   onunload() {
     this.disposed = true;
+    window.clearTimeout(this.clockTimer);
     this.invalidate();
     this.widget?.destroy();
     this.preferences?.hide();
@@ -144,12 +152,24 @@ module.exports = class TaskPomodoro extends Plugin {
   change() {
     this.persist();
     this.widget?.draw();
+    this.scheduleTick();
+  }
+  scheduleTick() {
+    window.clearTimeout(this.clockTimer);
+    if (this.disposed || !this.s.started) return;
+    const left=this.left(Date.now());
+    const delay=left ? (left-1)%1000+1 : 1;
+    this.clockTimer=window.setTimeout(() => {
+      this.tick();
+      this.scheduleTick();
+    },delay);
   }
   setMinutes(minutes) {
     const {language,sound,volume} = this.s;
     return this.configure({minutes,language,sound,volume});
   }
-  configure({minutes,language,sound,volume,autoMode=this.s.autoMode,customId=this.s.customId,customName=this.s.customName}) {
+  configure({minutes,language,sound,volume,autoMode=this.s.autoMode,theme=this.s.theme,animations=this.s.animations,customId=this.s.customId,customName=this.s.customName}) {
+    if (!themes.names.includes(theme) || typeof animations!=='boolean') return false;
     if (typeof autoMode!=='boolean') return false;
     if (!Object.hasOwn(languages,language) || !validVolume(volume) || !validSound(sound,customId)) return false;
     if (!Array.isArray(minutes) || minutes.length !== 3 || !defaults.every((_,i) => validMinutes(minutes[i]))) return false;
@@ -163,7 +183,7 @@ module.exports = class TaskPomodoro extends Plugin {
           registered.name = registered.name.slice(0,-old.length)+this.t(label,language);
       }
     }
-    Object.assign(s,{language,sound,volume,autoMode,customId,customName,minutes:[...minutes]});
+    Object.assign(s,{language,sound,volume,autoMode,theme,animations,customId,customName,minutes:[...minutes]});
     if (updateReady) this.reset(s.phase);
     else this.change();
     return true;
@@ -223,7 +243,10 @@ module.exports = class TaskPomodoro extends Plugin {
         content = view.getMode() === 'source' ? view.editor.getValue() : await this.app.vault.cachedRead(file);
       }
       if (!current()) return;
-      this.items = tasksInNote(content,path);
+      const items = tasksInNote(content,path);
+      if (items.length===this.items.length && items.every((t,i)=>t.text===this.items[i].text && t.line===this.items[i].line) && this.renderedNote===path) return;
+      this.items = items;
+      this.renderedNote=path;
     } catch (error) {
       if (!current()) return;
       this.items = [];

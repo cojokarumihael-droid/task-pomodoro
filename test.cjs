@@ -4,6 +4,7 @@ const load = Module._load;
 let now = 100000;
 Date.now = () => now;
 global.window = {setInterval(){},setTimeout,clearTimeout};
+global.document = {};
 class Stub {}
 Module._load = function (id,...args) {
   if (id==='obsidian') return {Plugin:Stub,PluginSettingTab:Stub,Notice:Stub,MarkdownView:Stub};
@@ -14,6 +15,7 @@ Module._load = load;
 const delay = () => new Promise(resolve => setTimeout(resolve,10));
 async function create(initial) {
   const p = new Plugin();
+  p.scheduleTick = () => {};
   const ctx = {data:initial, reads:0, rings:0, events:{}};
   const on = (name,fn) => {ctx.events[name] = fn;};
   for (const fn of ['registerEvent','registerDomEvent','registerInterval','addCommand','addRibbonIcon','addSettingTab']) p[fn] = () => {};
@@ -114,6 +116,10 @@ async function testPreferences() {
     if (language==='ru') assert.equal(loaded.t('Пауза'),'Пауза');
     loaded.onunload();
   }
+  assert.equal(p.s.theme,'Sprout');
+  assert.equal(p.s.animations,true);
+  assert.equal(p.configure({...p.s,theme:'missing'}),false);
+  assert.equal(p.configure({...p.s,animations:1}),false);
   assert.equal(p.s.volume,65);
   assert.equal(p.s.customName,'');
   assert.equal(p.sounds.length,5);
@@ -146,7 +152,7 @@ async function testPreferences() {
   p.toggle();
   const start = now;
   now += 60000;
-  const spanish = {minutes:[20,4,10],language:'es',sound:p.sounds[4].id,volume:80};
+  const spanish = {theme:'Tide',animations:false,minutes:[20,4,10],language:'es',sound:p.sounds[4].id,volume:80};
   assert.equal(p.configure(spanish),true);
   assert.match(p.t('Пауза'),/^pausa(r)?$/i);
   assert.equal(p.s.started,start);
