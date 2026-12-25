@@ -4,6 +4,8 @@ A floating Pomodoro timer for Obsidian. Start a focus session with one click, or
 
 [Download the latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest) · [Руководство на русском](README.ru.md)
 
+![Ink, Flip, Sprout and Tide in full and compact modes](docs/themes.png)
+
 ## Install
 
 1. Download **task-pomodoro.zip** from the [latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest).
