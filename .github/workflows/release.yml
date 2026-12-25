@@ -27,7 +27,7 @@ jobs:
           rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
           npm ci --ignore-scripts
           npm run build:rust
-          git diff --exit-code -- timer.wasm
+          git show HEAD:timer.wasm | cmp - timer.wasm
           cp main.js "$RUNNER_TEMP/from-rust.js"
           npm run build
           cmp main.js "$RUNNER_TEMP/from-rust.js"
