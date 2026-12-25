@@ -35,6 +35,71 @@ async function create(initial) {
   return {p,ctx};
 }
 
+async function testAutoMode() {
+  const {p,ctx}=await create({version:4,minutes:[2,1,3]});
+  const minute=60000;
+  assert.equal(p.s.autoMode,false);
+  const setAuto=autoMode=>p.configure({...p.s,autoMode});
+  assert.equal(setAuto('false'),false);
+  assert.equal(setAuto(true),true);
+  assert.equal(p.s.started,0);
+  p.select(p.items[0]);
+  const task=p.s.task;
+  assert.equal(p.s.started,0);
+  p.toggle();
+  for(let i=1;i<=4;i++){
+    now+=p.left(now)+250;
+    p.tick();p.tick();
+    assert.equal(p.s.phase,i===4?2:1);
+    assert.equal(p.s.count,i);
+    assert.equal(p.left(now),(i===4?3:1)*minute-250);
+    assert.equal(p.s.started,now-250);
+    now+=p.left(now);
+    p.tick();
+    assert.equal(p.s.phase,0);
+    assert.equal(p.s.started,now);
+    assert.equal(p.s.task,task);
+    assert.equal(ctx.rings,2*i);
+  }
+  assert.equal(p.s.count,0);
+  now+=5000;
+  p.toggle();
+  now+=3600000;
+  p.tick();
+  assert.equal(p.left(now),115000);
+  assert.equal(p.s.started,0);
+  await p.queue;
+  const {p:q}=await create(ctx.data);
+  assert.equal(q.s.autoMode,true);
+  assert.equal(q.s.started,0);
+  assert.deepEqual(q.s.task,task);
+  q.toggle();
+  now+=115000;
+  q.tick();
+  assert.equal(q.s.phase,1);
+  q.skip();
+  assert.equal(q.s.started,now);
+  await p.finish();
+  p.toggle();
+  await p.queue;
+  // Miss several complete cycles and two boundaries during sleep.
+  now+=(14*100+3)*minute+400;
+  const {p:r,ctx:after}=await create(ctx.data);
+  assert.equal(r.s.phase,0);
+  assert.equal(r.s.count,1);
+  assert.equal(r.s.task,null);
+  assert.equal(r.left(now),2*minute-400);
+  assert.equal(after.rings,1);
+  assert.equal(r.configure({...r.s,autoMode:false}),true);
+  now+=r.left(now);
+  r.tick();
+  assert.equal(r.s.phase,1);
+  assert.equal(r.s.started,0);
+  assert.equal(r.configure({...r.s,autoMode:true}),true);
+  assert.equal(r.s.started,0);
+  console.log('PASS: automatic cycle, pause, skip, delayed ticks, restore and mode switch');
+}
+
 async function testPreferences() {
   const {p,ctx} = await create();
   for (const code of ['ru','en','es','fr','de','pt','zh','ja','hi','ar']) {
@@ -239,6 +304,7 @@ async function testFreeTimer() {
 }
 
 (async () => {
+  await testAutoMode();
   await testPreferences();
   await testMinutes();
   await testFreeTimer();

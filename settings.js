@@ -47,6 +47,15 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     add(row,'span','unit','мин');
     return input;
   });
+  const autoRow = add(fields,'label','auto');
+  const auto = add(autoRow,'input','auto-check');
+  auto.type='checkbox';
+  auto.checked=s.autoMode;
+  add(autoRow,'span','field-name','Авторежим');
+  translations.push(() => {
+    autoRow.title=t('Автоматически начинать следующий интервал');
+    auto.setAttribute('aria-description',autoRow.title);
+  });
   if (s.started || s.saved<s.total)
     add(fields,'div','hint','Текущий интервал останется без изменений.');
 
@@ -134,7 +143,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   }
   function setBusy(value) {
     busy=value;
-    for (const node of [save,cancel,select,upload,remove,langs,...inputs]) node.disabled=value;
+    for (const node of [save,cancel,select,upload,remove,langs,auto,...inputs]) node.disabled=value;
     updatePlay();
   }
   select.onchange=() => { stopPreview(); clearError(); };
@@ -171,7 +180,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     }
     stopPreview();
     setBusy(true);
-    const options={minutes:inputs.map(input=>input.valueAsNumber),language,sound:select.value,volume:Number(volume.value)};
+    const options={minutes:inputs.map(input=>input.valueAsNumber),autoMode:auto.checked,language,sound:select.value,volume:Number(volume.value)};
     try {
       const saved=await p.applySettings(options,file);
       if (!disposed && saved) close();

@@ -35,7 +35,7 @@ function restore(data, core) {
   const language = typeof data?.language==='string' && Object.hasOwn(languages,data.language) ? data.language : defaultLanguage;
   const volume = validVolume(data?.volume) ? data.volume : 65;
   const sound = validSound(data?.sound,customId) ? data.sound : sounds[0].id;
-  const s = {version:4, minutes, language,volume,sound,customId,customName,
+  const s = {version:4, minutes, language,volume,sound,customId,customName,autoMode:data?.autoMode===true,
     active:false, task:null, count:0, phase:0, started:0, saved:total, total};
   const t = data?.task;
   if (t && typeof t.text === 'string' && t.path) {
@@ -149,7 +149,8 @@ module.exports = class TaskPomodoro extends Plugin {
     const {language,sound,volume} = this.s;
     return this.configure({minutes,language,sound,volume});
   }
-  configure({minutes,language,sound,volume,customId=this.s.customId,customName=this.s.customName}) {
+  configure({minutes,language,sound,volume,autoMode=this.s.autoMode,customId=this.s.customId,customName=this.s.customName}) {
+    if (typeof autoMode!=='boolean') return false;
     if (!Object.hasOwn(languages,language) || !validVolume(volume) || !validSound(sound,customId)) return false;
     if (!Array.isArray(minutes) || minutes.length !== 3 || !defaults.every((_,i) => validMinutes(minutes[i]))) return false;
     const s = this.s;
@@ -162,7 +163,7 @@ module.exports = class TaskPomodoro extends Plugin {
           registered.name = registered.name.slice(0,-old.length)+this.t(label,language);
       }
     }
-    Object.assign(s,{language,sound,volume,customId,customName,minutes:[...minutes]});
+    Object.assign(s,{language,sound,volume,autoMode,customId,customName,minutes:[...minutes]});
     if (updateReady) this.reset(s.phase);
     else this.change();
     return true;
@@ -280,16 +281,20 @@ module.exports = class TaskPomodoro extends Plugin {
       await this.app.workspace.getLeaf(false).openFile(file,{eState:{line:t.line}});
     } catch { new Notice(this.t('Не удалось открыть заметку')); }
   }
-  reset(phase) {
+  setPhase(phase,started=0) {
     const total = this.core.duration(phase,...this.s.minutes);
-    Object.assign(this.s,{phase,total,saved:total,started:0});
+    Object.assign(this.s,{phase,total,saved:total,started});
+  }
+  reset(phase) {
+    this.setPhase(phase);
     this.change();
   }
   skip() {
     this.player.stop();
     if (!this.s.phase) return;
     if (this.s.phase === 2) this.s.count = 0;
-    this.reset(0);
+    this.setPhase(0,this.s.autoMode && this.s.started ? Date.now() : 0);
+    this.change();
   }
   left(now) {
     const s = this.s;
@@ -299,23 +304,40 @@ module.exports = class TaskPomodoro extends Plugin {
     const now = Date.now(), s = this.s;
     if (!s.active) this.begin();
     if (s.started) {
-      if (!this.left(now)) return this.tick();
+      if (!this.left(now)) {
+        this.tick(now);
+        if (!s.started) return;
+      }
       s.saved = this.left(now);
       s.started = 0;
     } else { this.player.stop(); s.started = now; }
     this.change();
   }
-  tick() {
+  tick(now=Date.now()) {
     const s = this.s;
     if (!s.active) return;
-    if (s.started && !this.left(Date.now())) {
-      const next = this.core.next_phase(s.phase,s.count);
-      if (!s.phase) s.count++;
-      else if (s.phase === 2) s.count = 0;
-      this.reset(next);
+    if (s.started && !this.left(now)) {
+      // Anchor transitions to the deadline so delayed ticks never extend a phase.
+      // A full cycle returns to the same state, even after a long device sleep.
+      let boundary = s.started + s.saved;
+      if (s.autoMode) {
+        const [work,short,long] = s.minutes;
+        const cycle = (4*work + 3*short + long)*60000;
+        boundary += Math.floor((now-boundary)/cycle)*cycle;
+      }
+      do {
+        const next = this.core.next_phase(s.phase,s.count);
+        if (!s.phase) s.count++;
+        else if (s.phase === 2) s.count = 0;
+        this.setPhase(next,s.autoMode ? boundary : 0);
+        boundary += s.total;
+      } while (s.autoMode && boundary<=now);
+      this.change();
       void this.ring();
       const prefix = s.task ? this.title(s.task)+'\n' : '';
-      new Notice(prefix+(next ? this.t('Фокус завершён.')+' '+this.t(phases[next])+' · '+s.minutes[next]+' '+this.t('мин') : this.t('Отдых окончен. Можно начать фокус.')),9000);
+      const phase = this.t(phases[s.phase])+' · '+s.minutes[s.phase]+' '+this.t('мин');
+      const message = s.autoMode ? phase : s.phase ? this.t('Фокус завершён.')+' '+phase : this.t('Отдых окончен. Можно начать фокус.');
+      new Notice(prefix+message,9000);
     }
     this.widget?.paint();
   }

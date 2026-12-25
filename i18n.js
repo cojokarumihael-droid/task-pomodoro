@@ -10,6 +10,8 @@ const defaultLanguage = 'en';
 const codes = Object.keys(languages);
 const rows = [
   // Timer and breaks
+  ['Авторежим','Auto mode','Modo automático','Mode automatique','Automatikmodus','Modo automático','自动模式','自動モード','ऑटो मोड','الوضع التلقائي'],
+  ['Автоматически начинать следующий интервал','Start the next interval automatically','Iniciar el siguiente intervalo automáticamente','Démarrer automatiquement le prochain intervalle','Nächstes Intervall automatisch starten','Iniciar o próximo intervalo automaticamente','自动开始下一个时段','次の区間を自動で開始','अगला अंतराल अपने आप शुरू करें','بدء الفترة التالية تلقائيًا'],
   ['Фокус','Focus','Enfoque','Concentration','Fokus','Foco','专注','集中','फ़ोकस','تركيز'],
   ['Перерыв','Break','Descanso','Pause','Pause','Pausa','休息','休憩','विराम','استراحة'],
   ['Длинный перерыв','Long break','Descanso largo','Pause longue','Lange Pause','Pausa longa','长休息','長い休憩','लंबा विराम','استراحة طويلة'],

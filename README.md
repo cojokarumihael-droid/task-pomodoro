@@ -29,7 +29,8 @@ Click **Choose a task**, pick a line, then click **Start**. The picker appears o
 
 The gear opens settings. Click **Save** to apply changes.
 
-- **Intervals.** Defaults are 25 minutes of focus, 5 minutes of rest and a 15-minute break after every fourth session. Each interval starts manually. Changing the duration preserves an interval already in progress, including a paused one.
+- **Intervals.** Defaults are 25 minutes of focus, 5 minutes of rest and a 15-minute break after every fourth session. Changing the duration preserves an interval already in progress, including a paused one.
+- **Auto mode.** Enable this checkbox under the interval lengths and click **Save**. Press **Start** once. Work and breaks will alternate until you stop the session. A manual pause always waits for **Resume**. Elapsed time includes sleep and time away from Obsidian. The default is manual mode.
 - **Alerts.** Preview five built-in sounds, adjust volume, select silent mode or import one local audio file up to 5 MB. Alerts play up to the first 15 seconds at the end of work and rest intervals. Obsidian must be open to play alerts.
 - **Language.** English is the default. Arabic, Chinese (Simplified), French, German, Hindi, Japanese, Portuguese, Russian and Spanish are also available.
 
