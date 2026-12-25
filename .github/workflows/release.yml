@@ -1,0 +1,76 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Rebuild Rust and verify the checked-in WebAssembly
+        env:
+          RUSTUP_TOOLCHAIN: '1.101.0'
+        run: |
+          rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
+          npm ci --ignore-scripts
+          npm run build:rust
+          git diff --exit-code -- timer.wasm
+          cp main.js "$RUNNER_TEMP/from-rust.js"
+          npm run build
+          cmp main.js "$RUNNER_TEMP/from-rust.js"
+          npm test
+
+  release:
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check release version and build
+        run: |
+          test "$GITHUB_REF_NAME" = "$(node -p "require('./manifest.json').version")"
+          test "$GITHUB_REF_NAME" = "$(node -p "require('./package.json').version")"
+          npm ci --ignore-scripts
+          npm run build
+          npm test
+      - name: Attest the three Obsidian assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          create-storage-record: false
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+      - name: Publish verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=(--generate-notes)
+          if [[ -f "docs/releases/$GITHUB_REF_NAME.md" ]]; then
+            notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Task Pomodoro $GITHUB_REF_NAME" "${notes[@]}" main.js manifest.json styles.css
