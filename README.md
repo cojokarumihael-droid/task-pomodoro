@@ -8,9 +8,9 @@ A floating Pomodoro timer for Obsidian. Start a focus session with one click, or
 
 ## Install
 
-1. Download **task-pomodoro.zip** from the [latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest).
-2. Extract it into the `.obsidian/plugins/` folder inside your vault. Check that `.obsidian/plugins/task-pomodoro/main.js` exists alongside `manifest.json` and `styles.css`.
-3. Restart Obsidian and enable **Task Pomodoro** under **Settings → Community plugins**.
+Open [Task Pomodoro in the community directory](https://community.obsidian.md/plugins/task-pomodoro) and choose **Add to Obsidian**. You can also search for **Task Pomodoro** in **Settings → Community plugins → Browse**. Select **Install**, then **Enable**.
+
+For manual installation, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest). Place all three in `.obsidian/plugins/task-pomodoro/` inside your vault. Restart Obsidian and enable **Task Pomodoro**.
 
 To update manually, replace the three plugin files and keep your existing `data.json`. Disable and re-enable the plugin to load the new version.
 
@@ -48,6 +48,7 @@ For a custom alert, the file picker lets you select an audio file outside the va
 With Node.js 18 or later, run the following from the repository root. There are no npm dependencies.
 
 ```sh
+npm ci
 npm run build
 npm test
 ```
@@ -55,10 +56,13 @@ npm test
 This bundles the included `timer.wasm`, JavaScript modules and WAV files into `main.js`. To rebuild the timer from Rust source, install Rust with rustup and run:
 
 ```sh
-rustup target add wasm32-unknown-unknown
+rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown
+rustup override set 1.101.0
 npm run build:rust
 npm test
 ```
+
+GitHub Actions compares the rebuilt WebAssembly with the checked-in file byte for byte. Version tags trigger provenance attestations for all three release files. To check a downloaded file with the GitHub CLI, run `gh attestation verify main.js --repo cojokarumihael-droid/task-pomodoro`.
 
 The tests use a simulated Obsidian API. Development testing focused on desktop Obsidian on Windows. Mobile behavior has not been verified.
 

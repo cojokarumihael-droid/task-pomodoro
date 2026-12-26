@@ -118,7 +118,7 @@
 .tpf-widget .tpf-settings .tpf-actions {margin-top:12px}
 
 /* Settings are shared by the floating timer and Obsidian's plugin settings tab. */
-.tpf-widget:has(.tpf-settings) {width:min(310px,calc(100vw - 12px))}
+.tpf-widget[data-look=settings] {width:min(310px,calc(100vw - 12px))}
 .tpf-widget .tpf-brand {overflow-wrap:anywhere}
 .tpf-widget .tpf-controls button.tpf-run {padding-inline:9px}
 
@@ -132,7 +132,7 @@
 .tpf-preferences .tpf-run {background:var(--interactive-accent);color:var(--text-on-accent)}
 .tpf-preferences .tpf-hint {color:var(--text-muted);font-size:13px}
 .tpf-preferences .tpf-error {color:var(--text-error)}
-.tpf-settings [hidden] {display:none!important}
+.tpf-settings .tpf-upload-row [hidden] {display:none}
 .tpf-settings .tpf-group {border-top:1px solid var(--background-modifier-border);margin-top:10px;padding-top:10px}
 .tpf-settings .tpf-field:last-child {margin:0}
 .tpf-settings .tpf-auto {
@@ -222,11 +222,12 @@
 .tpf-widget[data-look=Ink] .tpf-track {height:16px;position:relative;background:none;overflow:visible;margin-top:5px}
 .tpf-widget[data-look=Ink] .tpf-fill {background:none}
 .tpf-widget[data-look=Ink] .tpf-track:before,.tpf-widget[data-look=Ink] .tpf-fill:before {
-  content:"";position:absolute;inset:6px 0 0;background:#938aa9;
-  mask:repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 6px) bottom/100% 57% no-repeat,repeating-linear-gradient(90deg,#000 0 1.5px,transparent 1.5px 30px);
+  content:"";position:absolute;inset:6px 0 0;color:#938aa9;
+  background:repeating-linear-gradient(90deg,currentColor 0 1.5px,transparent 1.5px 6px) bottom/100% 57% no-repeat,
+    repeating-linear-gradient(90deg,currentColor 0 1.5px,transparent 1.5px 30px);
 }
 .tpf-widget[data-look=Ink] .tpf-fill {position:relative;height:100%}
-.tpf-widget[data-look=Ink] .tpf-fill:before {background:var(--accent)}
+.tpf-widget[data-look=Ink] .tpf-fill:before {color:var(--accent)}
 .tpf-widget[data-look=Ink] .tpf-fill:after {content:"";position:absolute;right:-3px;top:0;border:3.5px solid transparent;border-top:5px solid var(--accent)}
 
 /* Flip: only digits that actually change receive an animation. */
@@ -242,7 +243,7 @@
   background:#1e1916;padding:4px;border-radius:8px;color:#fff5df;letter-spacing:0;
   font:bold 41px/1.22 Arial,sans-serif;box-shadow:0 1px 0 #fff9,inset 0 2px 4px #100b08;
 }
-.tpf-widget[data-look=Flip] .tpf-hero .tpf-time:has(>:nth-child(6)) {font-size:34px}
+.tpf-widget[data-look=Flip] .tpf-hero .tpf-time.tpf-wide {font-size:34px}
 .tpf-widget .tpf-tile {position:relative;width:.83em;text-align:center;border-radius:.095em;
   background:linear-gradient(#302e2a,#24211f 49%,#383532 51%,#262422);
   box-shadow:inset 0 1px 1px #fff3;perspective:120px}
@@ -270,29 +271,40 @@
 .tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-task,.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-pick {margin-top:10px}
 .tpf-widget[data-look=Sprout] {--face:#392b4a;--letter:#fff4e9;--sub:#f2deef;--accent:#ff967d;--edge:#83617c;border-width:2px}
 .tpf-widget[data-look=Sprout]:not(.is-small-tpf),.tpf-widget[data-look=Sprout].is-small-tpf {border-radius:11px}
-.tpf-widget[data-look=Sprout] .tpf-art {left:40%;mask-image:linear-gradient(90deg,transparent,#000 24%),linear-gradient(#000 89%,transparent);mask-composite:intersect}
+.tpf-widget .tpf-art:after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,var(--face) var(--fade-start),transparent var(--fade-end)),
+    linear-gradient(transparent var(--fade-bottom),var(--face));
+}
+.tpf-widget[data-look=Sprout] .tpf-art {left:40%;--fade-start:0%;--fade-end:24%;--fade-bottom:89%}
 .tpf-widget[data-look=Sprout] canvas {image-rendering:pixelated}
 .tpf-widget[data-look=Sprout] .tpf-art canvas {position:absolute;inset:0;width:100%;height:182px}
 .tpf-widget .tpf-tomato {width:18px;height:18px}
 .tpf-widget[data-look=Sprout] .tpf-hero .tpf-controls .tpf-time,.tpf-widget[data-look=Sprout] button.tpf-mini {font-family:Consolas,monospace;font-weight:700}
 .tpf-widget[data-look=Sprout] .tpf-controls button.tpf-run,.tpf-widget[data-look=Sprout] .tpf-controls button.tpf-tool,.tpf-widget[data-look=Sprout].is-small-tpf button.tpf-run {border-radius:6px;box-shadow:0 3px #21182f}
 .tpf-widget[data-look=Tide] {--face:#112c39;--accent:#ffdc99;--sub:#e5f0ee;--letter:#fffbef}
-.tpf-widget[data-look=Tide] .tpf-art {background:linear-gradient(#102635,#386876 56%,#77a8a4);mask-image:linear-gradient(90deg,transparent 24%,#000 71%),linear-gradient(#000 79%,transparent);mask-composite:intersect}
+.tpf-widget[data-look=Tide] .tpf-art {background:linear-gradient(#102635,#386876 56%,#77a8a4);--fade-start:24%;--fade-end:71%;--fade-bottom:79%}
 .tpf-widget[data-look=Tide].is-rest-tpf .tpf-art {background:linear-gradient(#193e56,#b68883 48%,#e7b77b)}
 .tpf-widget[data-look=Tide] .tpf-hero .tpf-controls .tpf-time {font-weight:400;font-size:43px}
 .tpf-widget[data-look=Tide].is-small-tpf {background:linear-gradient(105deg,#112c39,#224b55)}
 @media (prefers-reduced-motion:no-preference) {
-  .tpf-motion .tpf-flap,.tpf-motion .tpf-flap:before,.tpf-motion .tpf-flap:after {
-    position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  .tpf-motion .tpf-flap {position:absolute;inset:0;perspective:140px;pointer-events:none}
+  /* Each half keeps the full line height, with the hinge at the tile's midpoint. */
+  .tpf-motion .tpf-flap:before,.tpf-motion .tpf-flap:after,.tpf-motion .tpf-back:before {
+    content:attr(data-old);position:absolute;inset:50% 0 0;overflow:hidden;
+    display:flex;align-items:flex-end;justify-content:center;transform-origin:top;
+    border-radius:0 0 .095em .095em;background:linear-gradient(#383532,#262422);
   }
-  .tpf-motion .tpf-flap {perspective:140px;background:linear-gradient(transparent 50%,#383532 51%,#262422)}
-  .tpf-motion .tpf-flap:before {content:attr(data-old);background:linear-gradient(#302e2a,#24211f 49%,#383532 51%,#262422);animation:tpf-fold .15s ease-in forwards}
-  .tpf-motion .tpf-flap:after {content:attr(data-next);clip-path:inset(50% 0 0);background:linear-gradient(#24211f 49%,#383532 51%,#262422);animation:tpf-unfold .17s .15s ease-out both}
+  .tpf-motion .tpf-flap:before {
+    inset:0 0 50%;align-items:flex-start;transform-origin:bottom;border-radius:.095em .095em 0 0;
+    background:linear-gradient(#302e2a,#24211f);animation:tpf-fold .15s ease-in forwards;
+  }
+  .tpf-motion .tpf-flap:after {content:attr(data-next);animation:tpf-unfold .17s .15s ease-out both}
   .tpf-motion .tpf-kitten {transform-origin:45% 68%;animation:tpf-breathe 3.8s steps(3) infinite}
   .tpf-motion .tpf-tail {transform-origin:58% 65%;animation:tpf-swish 6s steps(4) infinite}
   .tpf-motion .tpf-stars {animation:tpf-twinkle 4.5s ease-in-out infinite alternate}
 }
-@keyframes tpf-fold {from {clip-path:inset(0 0 50%)} to {clip-path:inset(0 0 50%);transform:rotateX(-90deg);filter:brightness(.6)}}
+@keyframes tpf-fold {to {transform:rotateX(-90deg);filter:brightness(.6)}}
 @keyframes tpf-unfold {from {transform:rotateX(90deg);filter:brightness(.6)} to {transform:none}}
 @keyframes tpf-breathe {0%,100% {transform:scaleY(1)} 50% {transform:scaleY(1.045)}}
 @keyframes tpf-swish {0%,38%,68%,100% {transform:none} 53% {transform:rotate(26deg)}}

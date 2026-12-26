@@ -117,6 +117,7 @@ function decorate(root,theme,rest) {
 function digits(clock,value) {
   const old=clock.textContent;
   if (old.length!==value.length) {
+    clock.classList.toggle('tpf-wide',value.length>5);
     clock.replaceChildren();
     for (const ch of value) {
       const span=clock.ownerDocument.createElement('span');
@@ -133,6 +134,10 @@ function digits(clock,value) {
         flap.className='tpf-flap';
         flap.dataset.old=old[i];
         flap.dataset.next=value[i];
+        const back=clock.ownerDocument.createElement('span');
+        back.className='tpf-back';
+        back.dataset.old=old[i];
+        flap.appendChild(back);
         flap.setAttribute('aria-hidden','true');
         flap.onanimationend=event=>{ if (event.animationName==='tpf-unfold') flap.remove(); };
         tile.appendChild(flap);

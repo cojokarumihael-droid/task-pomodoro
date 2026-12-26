@@ -1,6 +1,6 @@
-# Task Pomodoro 1.6.0
+# Task Pomodoro
 
-English is the default language. Click **Start** to begin a Pomodoro, or **Choose a task** to link it to an open task in the current note. Open **Settings** using the gear icon to change the language, interval lengths, or notification sound. Click **Save** to keep your preferences across updates.
+Откройте [Task Pomodoro в каталоге](https://community.obsidian.md/plugins/task-pomodoro) и нажмите **Add to Obsidian**. Установите и включите плагин. По умолчанию интерфейс на английском. Чтобы сменить язык, нажмите шестерёнку, выберите **Language → Русский** и сохраните настройки.
 
 ## Быстрый старт
 
@@ -49,15 +49,14 @@ English is the default language. Click **Start** to begin a Pomodoro, or **Choos
 
 ## Установка или обновление
 
-Внутри .obsidian/plugins/task-pomodoro/ должны лежать main.js, manifest.json и styles.css. При обновлении сохраните data.json. Включите Task Pomodoro в разделе «Сторонние плагины». Для перечитывания кода выключите и включите этот плагин.
+Обновления доступны в настройках Obsidian в разделе «Сторонние плагины». Для ручной установки скачайте `main.js`, `manifest.json` и `styles.css` из [последнего релиза](https://github.com/cojokarumihael-droid/task-pomodoro/releases/latest) и поместите их в `.obsidian/plugins/task-pomodoro/`. При обновлении сохраните `data.json`. Выключите и снова включите плагин.
 
 ## Сборка и проверка
 
-Потребуются Node.js 18+ и Rust с целью wasm32-unknown-unknown. Выполните в каталоге исходников
+Для сборки с готовым модулем WebAssembly потребуется Node.js 18 или новее. Выполните в каталоге исходников следующие команды.
 
-    rustup target add wasm32-unknown-unknown
-    node build.cjs
-    node --test tasks.test.cjs
-    node test.cjs
+    npm ci
+    npm run build
+    npm test
 
-В каталоге task-pomodoro появятся три файла плагина. Rust реализует расчёт оставшегося времени и выбор фазы цикла. Скрипт сборки встраивает timer.wasm, JavaScript и пять WAV в main.js. Тесты проверяют Markdown, таймер, переключение вкладок, настройки звука и язык на имитации API Obsidian.
+Сборка создаёт `main.js` рядом с `manifest.json` и `styles.css`. Чтобы пересобрать модуль из исходников Rust, используйте Rust 1.101.0 с целью `wasm32-unknown-unknown` и команду `npm run build:rust`. GitHub Actions проверяет побайтовое совпадение `timer.wasm` с результатом сборки и создаёт подтверждения происхождения для трёх файлов релиза.
