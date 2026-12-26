@@ -25,7 +25,11 @@ To work on a specific task, open a note with a Markdown checklist.
 - [ ] Review the figures
 ```
 
-Click **Choose a task**, pick a line, then click **Start**. The picker appears only when the current note has open tasks. It reads the note itself and skips query results from other files. Click the pinned title to return to the original note. Use the square stop button to end the session and clear the link. Your checkboxes stay unchanged.
+Hover over an open checklist item and click **▶** on the right to start immediately. In the editor you can also right-click the task or bind a shortcut to **Start timer for task under cursor**.
+
+To select a task before starting, click **Choose a task**, pick a line, then click **Start**. The picker appears only when the current note has open tasks. It reads the note itself and skips query results from other files. Click the pinned title to return to the original note. Use the square stop button to end the session and clear the link. Your checkboxes stay unchanged.
+
+Click **+5** in the expanded timer to extend a running or paused interval by five minutes. This leaves your preset and subsequent intervals unchanged.
 
 ## Settings
 
@@ -33,8 +37,9 @@ The gear opens settings. Click **Save** to apply changes.
 
 - **Theme.** Choose Sprout (pixel art, default), Ink (elapsed time scale), Flip (split-flap digits) or Tide (moonlit mountains). Change themes without interrupting the countdown. Use play or pause in mini mode. Turn off **Animations** for a still view. The system reduced-motion preference also disables decorative motion.
 - **Intervals.** Defaults are 25 minutes of focus, 5 minutes of rest and a 15-minute break after every fourth session. Changing the duration preserves an interval already in progress, including a paused one.
+- **Presets.** Pick 25/5/15, 50/10/30 or 90/20/40 (focus, short break, long break). To save your own, edit the three fields, press **+**, then **Save**. Use the trash icon to remove a custom preset.
 - **Auto mode.** Enable this checkbox under the interval lengths and click **Save**. Press **Start** once. Work and breaks will alternate until you stop the session. A manual pause always waits for **Resume**. Elapsed time includes sleep and time away from Obsidian. The default is manual mode.
-- **Alerts.** Preview five built-in sounds, adjust volume, select silent mode or import one local audio file up to 5 MB. Alerts play up to the first 15 seconds at the end of work and rest intervals. Obsidian must be open to play alerts.
+- **Alerts.** Choose separate sounds for the end of focus and the end of either break. **Same sound** follows your focus choice. You can mute either alert, preview five built-in sounds or import one local file up to 5 MB. Alerts play for up to 15 seconds while Obsidian is open.
 - **Language.** English is the default. Arabic, Chinese (Simplified), French, German, Hindi, Japanese, Portuguese, Russian and Spanish are also available.
 
 ## Privacy and storage

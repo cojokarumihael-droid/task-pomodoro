@@ -12,7 +12,7 @@ const sounds = Object.entries(soundFiles).map(([id,name]) => {
   if (wav.toString('ascii',0,4)!=='RIFF' || wav.toString('ascii',8,12)!=='WAVE') throw Error('Not WAV: '+id);
   return {id,name,src:'data:audio/wav;base64,'+wav.toString('base64')};
 });
-for (const name of ['tasks','widget','audio','i18n','settings','themes']) {
+for (const name of ['tasks','widget','quick-start','audio','i18n','settings','themes']) {
   let source = fs.readFileSync(name+'.js','utf8');
   if (name==='audio') source = source.replace('__SOUNDS__',()=>JSON.stringify(sounds));
   plugin = plugin.replace("require('./"+name+"')", () =>

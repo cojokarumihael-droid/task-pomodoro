@@ -309,3 +309,34 @@
 @keyframes tpf-breathe {0%,100% {transform:scaleY(1)} 50% {transform:scaleY(1.045)}}
 @keyframes tpf-swish {0%,38%,68%,100% {transform:none} 53% {transform:rotate(26deg)}}
 @keyframes tpf-twinkle {from {opacity:.35} to {opacity:1}}
+
+/* Transient task action, kept out of the editor document. */
+body button.tpf-quick-start {
+  position:fixed;z-index:var(--layer-popover,30);width:22px;height:22px;
+  min-width:0;min-height:0;padding:0;border:0;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  color:var(--text-on-accent);background:var(--interactive-accent);
+  box-shadow:0 0 0 2px var(--background-primary),0 2px 6px #0002;
+}
+body button.tpf-quick-start:hover {background:var(--interactive-accent-hover)}
+body .tpf-quick-start svg {width:12px;height:12px;fill:currentColor;pointer-events:none}
+.tpf-widget .tpf-header button.tpf-extend {
+  flex:none;min-width:28px;height:22px;border-radius:7px;letter-spacing:0;
+  padding:0 5px;background:var(--shade);color:var(--letter);font-size:12px;font-weight:650;
+}
+.tpf-widget .tpf-header button.tpf-extend:hover {background:var(--accent);color:var(--key)}
+.tpf-widget .tpf-header .tpf-brand {min-width:0}
+.tpf-widget .tpf-header .tpf-dots {flex:none}
+.tpf-settings .tpf-preset-row,.tpf-settings .tpf-preset-label {
+  display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;
+}
+.tpf-settings .tpf-preset-label {flex:1;justify-content:space-between}
+.tpf-settings .tpf-preset-row {margin-bottom:10px}
+.tpf-settings .tpf-preset-row .tpf-select {direction:ltr;min-width:0;max-width:70%;flex:1}
+.tpf-settings .tpf-preset-row button {width:25px;height:28px;padding:0;flex:none}
+.tpf-settings .tpf-preset-row .tpf-icon {margin:0}
+.tpf-settings .tpf-audio-row+.tpf-audio-row {margin-top:5px}
+.tpf-settings .tpf-audio-row .tpf-field-name {width:34%;font-size:12px;line-height:1.2}
+.tpf-settings .tpf-audio-row .tpf-preview {flex:none}
+.tpf-settings .tpf-preset-row button:disabled {opacity:.32}
+.tpf-settings .tpf-preset-label .tpf-field-name {overflow-wrap:anywhere}

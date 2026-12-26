@@ -9,6 +9,15 @@ const defaultLanguage = 'en';
 // The first column contains the Russian keys. Other columns follow languages.
 const codes = Object.keys(languages);
 const rows = [
+  ['Добавить 5 минут','Add 5 minutes','Añadir 5 minutos','Ajouter 5 minutes','5 Minuten hinzufügen','Adicionar 5 minutos','增加 5 分钟','5分追加','5 मिनट जोड़ें','إضافة 5 دقائق'],
+  ['Начать задачу под курсором','Start timer for task under cursor','Iniciar tarea bajo el cursor','Démarrer la tâche sous le curseur','Aufgabe am Cursor starten','Iniciar tarefa sob o cursor','开始光标所在任务','カーソル位置のタスクを開始','कर्सर वाला कार्य शुरू करें','بدء المهمة عند المؤشر'],
+  ['Пресет','Preset','Perfil','Préréglage','Profil','Perfil','预设','プリセット','प्रीसेट','نمط'],
+  ['Вручную','Custom','Personalizado','Personnalisé','Eigene Werte','Personalizado','自定义','カスタム','कस्टम','مخصص'],
+  ['Добавить пресет','Add preset','Añadir perfil','Ajouter un préréglage','Profil hinzufügen','Adicionar perfil','添加预设','プリセットを追加','प्रीसेट जोड़ें','إضافة نمط'],
+  ['Удалить пресет','Delete preset','Eliminar perfil','Supprimer le préréglage','Profil löschen','Excluir perfil','删除预设','プリセットを削除','प्रीसेट हटाएँ','حذف النمط'],
+  ['После работы','After focus','Tras el trabajo','Après le travail','Nach Fokus','Após o foco','专注结束','作業終了時','काम के बाद','بعد العمل'],
+  ['После отдыха','After break','Tras la pausa','Après la pause','Nach Pause','Após a pausa','休息结束','休憩終了時','विराम के बाद','بعد الاستراحة'],
+  ['Тот же','Same sound','El mismo','Identique','Wie oben','Mesmo som','相同提示音','同じ音','वही ध्वनि','نفس الصوت'],
   ['Тема','Theme','Tema','Thème','Design','Tema','主题','テーマ','थीम','السمة'],
   ['Анимации','Animations','Animaciones','Animations','Animationen','Animações','动画','アニメーション','ऐनिमेशन','الحركات'],
   // Timer and breaks

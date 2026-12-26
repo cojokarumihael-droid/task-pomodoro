@@ -37,6 +37,71 @@ async function create(initial) {
   return {p,ctx};
 }
 
+async function testLocal170() {
+  const {p,ctx}=await create({version:5,sound:'pulse',language:'ru'});
+  const minute=60000;
+  assert.equal(p.s.breakSound,'same');
+  assert.deepEqual(p.s.presets,[]);
+  assert.equal(p.canExtend(),false);
+  const first=p.items[0], second=p.items[1];
+  p.startTask(first,'- [x] Already done');
+  assert.equal(p.s.active,false);
+  p.startTask(first,ctx.view.editor.getValue());
+  assert.equal(p.s.task.title,'Первая');
+  assert.equal(p.s.started,now);
+  p.startTask(second);
+  assert.equal(p.s.task.title,'Первая');
+  now+=12500;
+  p.extend();
+  assert.equal(p.left(now),30*minute-12500);
+  const readCount=ctx.reads;
+  ctx.open('Other.md','- [ ] Other task');
+  p.toggle();
+  now+=minute;
+  p.extend();
+  assert.equal(p.left(now),35*minute-12500);
+  assert.equal(p.s.started,0);
+  assert.equal(ctx.reads,readCount);
+  assert.deepEqual(p.s.minutes,[25,5,15]);
+  assert.equal(p.configure({...p.s,breakSound:'invalid'}),false);
+  assert.equal(p.configure({...p.s,presets:[[1,0,3]]}),false);
+  assert.equal(p.configure({...p.s,minutes:[50,10,30],presets:[[31,7,17]],breakSound:'glass',autoMode:true}),true);
+  await p.queue;
+  const {p:q}=await create(ctx.data);
+  assert.equal(q.s.task.text,first.text);
+  assert.deepEqual(q.s.presets,[[31,7,17]]);
+  assert.equal(q.left(now),35*minute-12500);
+  const played=[];
+  delete q.ring;
+  q.player.play=async id=>played.push(id);
+  q.toggle();
+  now+=q.left(now);q.tick();
+  assert.equal(q.s.phase,1);
+  assert.equal(q.left(now),10*minute);
+  q.extend();
+  assert.equal(q.left(now),15*minute);
+  now+=15*minute;q.tick();
+  assert.equal(q.left(now),50*minute);
+  assert.deepEqual(played,['pulse','glass']);
+  q.configure({...q.s,sound:'off',breakSound:'rise'});
+  now+=50*minute;q.extend(); // Already finished. Do not extend the next phase.
+  assert.equal(q.left(now),10*minute);
+  now+=10*minute;q.tick();
+  assert.deepEqual(played,['pulse','glass','rise']);
+  q.configure({...q.s,sound:'drop',breakSound:'same'});
+  await q.ring(true);
+  assert.equal(played.at(-1),'drop');
+  q.s.phase=2;
+  q.s.count=4;
+  q.reset(2);
+  q.toggle();
+  now+=30*minute;q.tick();
+  assert.equal(q.s.phase,0);
+  assert.equal(q.s.count,0);
+  assert.equal(played.length,5);
+  console.log('PASS: hovered task, stale line, +5 while running/paused, presets, migration and alert routing');
+}
+
 async function testAutoMode() {
   const {p,ctx}=await create({version:4,minutes:[2,1,3]});
   const minute=60000;
@@ -310,6 +375,7 @@ async function testFreeTimer() {
 }
 
 (async () => {
+  await testLocal170();
   await testAutoMode();
   await testPreferences();
   await testMinutes();

@@ -174,6 +174,11 @@ module.exports = class Widget {
         const dots = el(header,'dots');
         dots.title = p.t('Сессий в цикле')+' · '+s.count+' '+p.t('из')+' 4';
         for (let i=0;i<4;i++) el(dots,i<s.count?'done':'dot');
+        if (p.canExtend()) {
+          const extra=button(header,'extend',null,p.t('Добавить 5 минут'),()=>p.extend());
+          extra.textContent='+5';
+          extra.dir='ltr';
+        }
         if (!s.started && s.saved<s.total)
           button(header,'tool','rotate-ccw',p.t('Сбросить интервал'),() => p.reset(s.phase));
       }

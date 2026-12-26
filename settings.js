@@ -2,7 +2,7 @@ const {setIcon} = require('obsidian');
 
 module.exports = function renderSettings(parent,p,close,onLanguage) {
   const s = p.s;
-  let language=s.language, file, busy=false, disposed=false, playing=false;
+  let language=s.language, file, busy=false, disposed=false, playing=null;
   const t = key => p.t(key,language);
   const translations = [];
   function add(parent,tag,cls,key) {
@@ -48,15 +48,66 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   add(motionRow,'span','field-name','Анимации');
 
   const fields = add(form,'div','group');
+  const builtins=[[25,5,15],[50,10,30],[90,20,40]];
+  const presets=s.presets.slice();
+  const presetsRow=add(fields,'div','preset-row');
+  const presetLabel=add(presetsRow,'label','preset-label');
+  add(presetLabel,'span','field-name','Пресет');
+  const preset=add(presetLabel,'select','select');
+  const storePreset=btn(presetsRow,'tool','plus',null,()=>{
+    const invalid=inputs.find(input=>!input.validity.valid);
+    if (invalid) {
+      error('Введите целые числа от 1 до 180 минут.');
+      invalid.focus();
+      return;
+    }
+    presets.push(values());
+    populatePresets();
+    clearError();
+  });
+  const deletePreset=btn(presetsRow,'tool','trash-2',null,()=>{
+    const index=presets.findIndex(row=>row.join('/')===preset.value);
+    if (index!==-1) presets.splice(index,1);
+    populatePresets();
+  });
+  const values=()=>inputs.map(input=>input.valueAsNumber);
+  function matchPreset(){
+    preset.value=values().join('/');
+    if (!preset.value) preset.value='';
+    storePreset.disabled=busy || !!preset.value;
+    deletePreset.disabled=busy || !presets.some(row=>row.join('/')===preset.value);
+  }
+  function populatePresets(){
+    preset.replaceChildren();
+    option(preset,'',t('Вручную'));
+    for (const row of [...builtins,...presets]) option(preset,row.join('/'),row.join(' / '));
+    label(preset,'Пресет');
+    label(storePreset,'Добавить пресет');
+    label(deletePreset,'Удалить пресет');
+    matchPreset();
+  }
+  translations.push(populatePresets);
   const inputs = ['Работа','Короткий отдых','Длинный отдых'].map((key,i) => {
     const row = add(fields,'label','field');
     add(row,'span','field-name',key);
     const input = add(row,'input','minutes');
     Object.assign(input,{type:'number',inputMode:'numeric',min:'1',max:'180',step:'1',required:true,value:String(s.minutes[i])});
+    input.oninput=()=>{matchPreset();clearError();};
     translations.push(() => input.setAttribute('aria-label',t(key)+' ('+t('мин')+')'));
     add(row,'span','unit','мин');
     return input;
   });
+  preset.onchange=()=>{
+    if (preset.value) {
+      const parts=preset.value.split('/');
+      inputs.forEach((input,i)=>{input.value=parts[i];});
+      matchPreset();
+    } else {
+      storePreset.disabled=deletePreset.disabled=true;
+      inputs[0].select();
+    }
+    clearError();
+  };
   const autoRow = add(fields,'label','auto');
   const auto = add(autoRow,'input','auto-check');
   auto.type='checkbox';
@@ -71,23 +122,32 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
 
   const audio = add(form,'div','group');
   add(audio,'div','audio-title','Звук таймера');
-  const audioRow = add(audio,'div','audio-row');
-  const select = add(audioRow,'select','select');
-  const preview = btn(audioRow,'preview',null,null,async () => {
-    if (playing) { stopPreview(); return; }
-    clearError();
-    playing=true;
-    updatePlay();
-    try {
-      await p.preview.play(select.value,Number(volume.value),s.customId,file?.blob,() => {
-        playing=false;
+  function soundRow(key) {
+    const row=add(audio,'div','audio-row');
+    add(row,'span','field-name',key);
+    const select=add(row,'select','select');
+    const preview=btn(row,'preview',null,null,async()=>{
+      if (playing===select) { stopPreview(); return; }
+      stopPreview();
+      clearError();
+      playing=select;
+      updatePlay();
+      const done=()=>{
+        if (playing===select) playing=null;
         if (!disposed) updatePlay();
-      });
-    } catch {
-      playing=false;
-      if (!disposed) { updatePlay(); error('Не удалось воспроизвести звук'); }
-    }
-  });
+      };
+      try {
+        await p.preview.play(soundId(select),Number(volume.value),s.customId,file?.blob,done);
+      } catch {
+        done();
+        if (!disposed) error('Не удалось воспроизвести звук');
+      }
+    });
+    select.onchange=()=>{stopPreview();clearError();};
+    return {select,preview,key};
+  }
+  const work=soundRow('После работы'), rest=soundRow('После отдыха');
+  const soundId=select=>select.value==='same' ? work.select.value : select.value;
   const level = add(audio,'label','level');
   add(level,'span','field-name','Громкость');
   const volume = add(level,'input','volume');
@@ -104,7 +164,8 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     stopPreview();
     file=null;
     clearError();
-    loadChoices(select.value==='custom' ? p.sounds[0].id : select.value);
+    loadChoices(work.select.value==='custom' ? p.sounds[0].id : work.select.value,
+      rest.select.value==='custom' ? 'same' : rest.select.value);
   });
   add(audio,'div','hint','До 5 МБ, первые 15 секунд');
   const message = add(form,'div','hint');
@@ -118,45 +179,51 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   const save = btn(actions,'run','check','Сохранить',null);
   save.type='submit';
   function updatePlay() {
-    const silent = select.value==='off';
-    volume.disabled = silent || busy;
-    preview.disabled = silent || Number(volume.value)===0 || busy;
+    volume.disabled = busy || [work,rest].every(row=>soundId(row.select)==='off');
+    for (const {select,preview,key} of [work,rest]) {
+      const active=playing===select;
+      preview.disabled=soundId(select)==='off' || Number(volume.value)===0 || busy;
+      preview.title=t(active?'Остановить':'Прослушать')+' · '+t(key);
+      preview.setAttribute('aria-label',preview.title);
+      setIcon(preview,active?'square':'play');
+    }
     percent.textContent = volume.value+'%';
-    label(preview,playing?'Остановить':'Прослушать');
-    setIcon(preview,playing?'square':'play');
   }
   function stopPreview() {
     p.preview.stop();
-    playing=false;
+    playing=null;
     if (!disposed) updatePlay();
   }
-  function loadChoices(id) {
-    select.replaceChildren();
-    for (const sound of p.sounds) option(select,sound.id,t(sound.name));
+  function loadChoices(workId,restId) {
     const name = file===undefined ? s.customName : file?.name;
-    if (name) option(select,'custom',t('Свой звук')+' · '+name);
-    option(select,'off',t('Без звука'));
-    select.value=id;
+    for (const {select,key} of [work,rest]) {
+      select.replaceChildren();
+      if (select===rest.select) option(select,'same',t('Тот же'));
+      for (const sound of p.sounds) option(select,sound.id,t(sound.name));
+      if (name) option(select,'custom',t('Свой звук')+' · '+name);
+      option(select,'off',t('Без звука'));
+      select.value=select===work.select ? workId : restId;
+      label(select,key);
+    }
     uploadLabel.textContent=t(name?'Заменить звук':'Добавить звук');
     remove.hidden=!name;
     label(remove,'Удалить свой звук');
-    label(select,'Звук таймера');
     updatePlay();
   }
   function translateForm() {
     form.lang=language;
     form.dir=language==='ar' ? 'rtl' : 'ltr';
     translations.forEach(fn=>fn());
-    loadChoices(select.value || s.sound);
+    loadChoices(work.select.value || s.sound,rest.select.value || s.breakSound);
     onLanguage?.(language);
     clearError();
   }
   function setBusy(value) {
     busy=value;
-    for (const node of [save,cancel,select,upload,remove,langs,theme,animations,auto,...inputs]) node.disabled=value;
+    for (const node of [save,cancel,work.select,rest.select,upload,remove,langs,theme,animations,auto,preset,...inputs]) node.disabled=value;
+    matchPreset();
     updatePlay();
   }
-  select.onchange=() => { stopPreview(); clearError(); };
   volume.oninput=() => {
     if (p.preview.active) p.preview.active.audio.volume=Number(volume.value)/100;
     if (volume.value==='0') stopPreview();
@@ -174,7 +241,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
       const staged=await p.checkFile(selected);
       if (disposed) return;
       file=staged;
-      loadChoices('custom');
+      loadChoices('custom',rest.select.value);
     } catch (e) {
       error(e.message==='Выберите аудиофайл до 5 МБ' ? e.message : 'Не удалось прочитать аудиофайл');
     } finally { if (!disposed) setBusy(false); }
@@ -190,7 +257,8 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     }
     stopPreview();
     setBusy(true);
-    const options={minutes:inputs.map(input=>input.valueAsNumber),theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,sound:select.value,volume:Number(volume.value)};
+    const options={minutes:values(),presets,theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,
+      sound:work.select.value,breakSound:rest.select.value,volume:Number(volume.value)};
     try {
       const saved=await p.applySettings(options,file);
       if (!disposed && saved) close();
