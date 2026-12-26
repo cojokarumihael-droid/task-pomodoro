@@ -168,6 +168,38 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
       rest.select.value==='custom' ? 'same' : rest.select.value);
   });
   add(audio,'div','hint','До 5 МБ, первые 15 секунд');
+  const journal=add(form,'details','group');
+  add(journal,'summary','audio-title','Статистика и дневник');
+  const j=s.journal;
+  function field(parent,key,value,type='text') {
+    const row=add(parent,'label','locale');
+    add(row,'span','field-name',key);
+    const input=add(row,'input','journal-input');
+    input.type=type;
+    input.value=String(value);
+    return input;
+  }
+  function check(parent,key,value) {
+    const row=add(parent,'label','auto');
+    const box=add(row,'input','auto-check');
+    box.type='checkbox';box.checked=value;
+    add(row,'span','field-name',key);
+    return box;
+  }
+  const goal=field(journal,'Цель на день',j.goal,'number');
+  goal.min='1';goal.max='100';
+  const format=field(journal,'Формат имени',j.format);
+  add(journal,'div','hint','Вставьте отчёт через палитру команд');
+  const sync=check(journal,'Записывать свойства',j.sync);
+  const props=add(journal,'div','props');
+  sync.onchange=()=>{props.hidden=!sync.checked;};
+  props.hidden=!sync.checked;
+  const folder=field(props,'Папка дневника',j.folder);
+  folder.placeholder='/';
+  const minutesKey=field(props,'Время работы',j.minutesKey);
+  const countKey=field(props,'Помодоро',j.countKey);
+  const hours=check(props,'Записывать в часах',j.hours);
+  add(props,'div','hint','Только существующие заметки. Пустая папка — всё хранилище.');
   const message = add(form,'div','hint');
   message.classList.add('tpf-error');
   message.setAttribute('role','alert');
@@ -255,9 +287,17 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
       invalid.focus();
       return;
     }
+    const report={goal:goal.valueAsNumber,format:format.value.trim(),sync:sync.checked,
+      folder:folder.value.trim().replaceAll('\\','/').split('/').filter(Boolean).join('/'),
+      minutesKey:minutesKey.value.trim(),countKey:countKey.value.trim(),hours:hours.checked};
+    if(!p.journal.valid(report)) {
+      journal.open=true;
+      error('Проверьте цель (1–100), дату, папку и имена свойств.');
+      return;
+    }
     stopPreview();
     setBusy(true);
-    const options={minutes:values(),presets,theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,
+    const options={journal:report,minutes:values(),presets,theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,
       sound:work.select.value,breakSound:rest.select.value,volume:Number(volume.value)};
     try {
       const saved=await p.applySettings(options,file);

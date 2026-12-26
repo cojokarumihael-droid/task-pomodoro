@@ -183,6 +183,7 @@ module.exports = class Widget {
           button(header,'tool','rotate-ccw',p.t('Сбросить интервал'),() => p.reset(s.phase));
       }
       const tools = el(header,'tools');
+      button(tools,'tool','bar-chart-3',p.t('Статистика'),()=>p.openStats());
       button(tools,'tool','settings',p.t('Настройки'),() => {
         this.closeList();
         this.editing = true;

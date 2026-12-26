@@ -6,6 +6,8 @@ const {languages,translate,defaultLanguage} = require('./i18n');
 const {sounds,store,checkFile,Player,extensions} = require('./audio');
 const renderSettings = require('./settings');
 const themes = require('./themes');
+const journal = require('./journal');
+const stats = require('./stats');
 const phases = ['Фокус', 'Перерыв', 'Длинный перерыв'];
 const defaults = [25, 5, 15];
 const validMinutes = n => Number.isInteger(n) && n >= 1 && n <= 180;
@@ -42,7 +44,8 @@ function restore(data, core) {
   const theme = themes.names.includes(data?.theme) ? data.theme : 'Sprout';
   const breakSound = validSound(data?.breakSound,customId) ? data.breakSound : 'same';
   const presets = validPresets(data?.presets) ? data.presets.map(row=>[...row]) : [];
-  const s = {version:6, theme,animations:data?.animations!==false, minutes, presets, language,volume,sound,breakSound,customId,customName,autoMode:data?.autoMode===true,
+  const s = {version:7,...journal.load(data),
+    receipts:data?.receipts && typeof data.receipts==='object' && !Array.isArray(data.receipts)?data.receipts:{}, theme,animations:data?.animations!==false, minutes, presets, language,volume,sound,breakSound,customId,customName,autoMode:data?.autoMode===true,
     active:false, task:null, count:0, phase:0, started:0, saved:total, total};
   const t = data?.task;
   if (t && typeof t.text === 'string' && t.path) {
@@ -77,6 +80,10 @@ module.exports = class TaskPomodoro extends Plugin {
     this.note = '';
     this.request = 0;
     this.disposed = false;
+    this.journalQueue=Promise.resolve();
+    this.journal=journal;
+    this.reports=new Set();
+    stats.register(this);
     this.preferences = new Preferences(this.app,this);
     this.addSettingTab(this.preferences);
     this.addRibbonIcon('timer','Task Pomodoro', () => this.show());
@@ -85,6 +92,13 @@ module.exports = class TaskPomodoro extends Plugin {
       const registered = this.addCommand({id,name:this.t(label),...handlers});
       if (registered) this.commandLabels.push({registered,label});
     };
+    command('statistics','Статистика',{callback:()=>this.openStats()});
+    command('insert-report','Вставить статистику',{editorCallback:editor=>{
+      const {line}=editor.getCursor();
+      const ch=editor.getLine(line).length;
+      const block=['```pomodoro','period: day','```',''].join('\n');
+      editor.replaceRange((ch?'\n':'')+block,{line,ch});
+    }});
     command('open','Показать таймер',{callback:() => this.show()});
     command('pick','Выбрать задачу',{callback:() => this.pick()});
     command('toggle','Старт или пауза',{callback:() => this.toggle()});
@@ -145,12 +159,24 @@ module.exports = class TaskPomodoro extends Plugin {
       if (!this.s.active) void this.refresh();
     });
   }
+  openStats(day,period) { stats.open(this,day,period); }
+  refreshReports() {
+    for(const draw of this.reports) {
+      try { draw(); } catch(error) { console.error('Task Pomodoro',error); }
+    }
+  }
+  writeJournal(day) {
+    if(!this.s.journal.sync) return;
+    this.journalQueue=this.journalQueue.then(()=>journal.sync(this,day));
+  }
   createWidget() { return new Widget(this); }
   t(key,language=this.s.language) { return translate(language,key); }
   title(task) { return task.title==='Задача без названия' ? this.t(task.title) : task.title; }
   renderSettings(parent,close,onLanguage) { return renderSettings(parent,this,close,onLanguage); }
   onunload() {
     this.disposed = true;
+    this.statsModal?.close();
+    this.reports.clear();
     this.quickStart?.hide();
     window.clearTimeout(this.clockTimer);
     this.invalidate();
@@ -192,7 +218,8 @@ module.exports = class TaskPomodoro extends Plugin {
     const {language,sound,volume} = this.s;
     return this.configure({minutes,language,sound,volume});
   }
-  configure({minutes,language,sound,volume,breakSound=this.s.breakSound,presets=this.s.presets,autoMode=this.s.autoMode,theme=this.s.theme,animations=this.s.animations,customId=this.s.customId,customName=this.s.customName}) {
+  configure({minutes,language,sound,volume,journal:options=this.s.journal,breakSound=this.s.breakSound,presets=this.s.presets,autoMode=this.s.autoMode,theme=this.s.theme,animations=this.s.animations,customId=this.s.customId,customName=this.s.customName}) {
+    if (!journal.valid(options)) return false;
     if (!themes.names.includes(theme) || typeof animations!=='boolean') return false;
     if (typeof autoMode!=='boolean') return false;
     if (!Object.hasOwn(languages,language) || !validVolume(volume) || !validSound(sound,customId)) return false;
@@ -208,9 +235,10 @@ module.exports = class TaskPomodoro extends Plugin {
           registered.name = registered.name.slice(0,-old.length)+this.t(label,language);
       }
     }
-    Object.assign(s,{language,sound,breakSound,presets:presets.map(row=>[...row]),volume,autoMode,theme,animations,customId,customName,minutes:[...minutes]});
+    Object.assign(s,{journal:options,language,sound,breakSound,presets:presets.map(row=>[...row]),volume,autoMode,theme,animations,customId,customName,minutes:[...minutes]});
     if (updateReady) this.reset(s.phase);
     else this.change();
+    this.refreshReports();
     return true;
   }
   async applySettings(options,file) {
@@ -226,6 +254,7 @@ module.exports = class TaskPomodoro extends Plugin {
     }
     const saved = await this.queue;
     if (saved === false) return false;
+    if (options.journal?.sync) this.writeJournal(journal.dayAt(Date.now()));
     if (file !== undefined && old) await store('delete',old).catch(console.warn);
     return true;
   }
@@ -327,6 +356,7 @@ module.exports = class TaskPomodoro extends Plugin {
     this.change();
   }
   finish() {
+    if(this.s.started && !this.left(Date.now())) this.tick();
     this.player.stop();
     this.invalidate();
     Object.assign(this.s, {active:false,task:null,count:0});
@@ -390,6 +420,9 @@ module.exports = class TaskPomodoro extends Plugin {
       // Anchor transitions to the deadline so delayed ticks never extend a phase.
       // A full cycle returns to the same state, even after a long device sleep.
       let boundary = s.started + s.saved;
+      // Only record the focus that actually started. Do not invent sessions
+      // for automatic cycles skipped while the device was sleeping.
+      const completed = !s.phase && journal.record(s,boundary);
       if (s.autoMode) {
         const [work,short,long] = s.minutes;
         const cycle = (4*work + 3*short + long)*60000;
@@ -403,6 +436,10 @@ module.exports = class TaskPomodoro extends Plugin {
         boundary += s.total;
       } while (s.autoMode && boundary<=now);
       this.change();
+      if(completed) {
+        this.refreshReports();
+        this.writeJournal(completed);
+      }
       void this.ring(s.phase===0);
       const prefix = s.task ? this.title(s.task)+'\n' : '';
       const phase = this.t(phases[s.phase])+' · '+s.minutes[s.phase]+' '+this.t('мин');
