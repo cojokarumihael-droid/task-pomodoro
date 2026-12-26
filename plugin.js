@@ -106,7 +106,7 @@ module.exports = class TaskPomodoro extends Plugin {
       else new Notice(this.t('Поставьте курсор на строку «- [ ] Задача»'));
     }});
     const {workspace, vault} = this.app;
-    if (this.registerEditorExtension) this.quickStart=new QuickStart(this);
+    if (this.registerEditorExtension) this.quickStart=new QuickStart(this,cleanTitle);
     this.registerEvent(workspace.on('editor-menu',(menu,editor,ctx)=>{
       if (this.s.active || !ctx.file) return;
       const task=taskAt(editor.getValue(),ctx.file.path,editor.getCursor().line);

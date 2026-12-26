@@ -37,6 +37,49 @@ async function create(initial) {
   return {p,ctx};
 }
 
+function testReadingReplacement() {
+  const {cleanTitle}=require('./tasks');
+  const handlers={};
+  const section={querySelector:()=>true,querySelectorAll:()=>rows};
+  const row=()=>({
+    dataset:{task:''},parentElement:section,closest:()=>null,
+    classList:{contains:()=>false},querySelector:()=>null
+  });
+  let rows=[row(),row()];
+  const path='Tasks.md';
+  const view={file:{path},getMode:()=>'preview',contentEl:{contains:()=>true}};
+  const plugin={
+    s:{active:false},view:()=>view,
+    items:[3,4].map(line=>({path,line,title:'Same task'})),
+    registerEditorExtension(){},
+    registerDomEvent(target,event,fn){handlers[event]=fn;},
+    registerMarkdownPostProcessor(fn){handlers.post=fn;}
+  };
+  let quick;
+  Module._load=(id,...args)=>{
+    if (id==='obsidian') return {};
+    if (id==='@codemirror/view') return {EditorView:{domEventHandlers:()=>({})}};
+    return load.call(Module,id,...args);
+  };
+  try { quick=new (require('./quick-start'))(plugin,cleanTitle); }
+  finally { Module._load=load; }
+  handlers.post(section,{sourcePath:path,getSectionInfo:()=>({lineStart:3,lineEnd:4})});
+  // Tasks re-renders both list items. No metadata cache is ready at this point.
+  rows=[row(),row()];
+  const shown=[];
+  quick.show=(el,line)=>shown.push(line);
+  const hover=()=>handlers.mouseover({target:{closest:()=>rows[1]}});
+  hover();
+  assert.deepEqual(shown,[4]);
+  rows[1].dataset.task='x';
+  hover();
+  rows[1].dataset.task='';
+  plugin.s.active=true;
+  hover();
+  assert.deepEqual(shown,[4]);
+  console.log('PASS: reading view retains the correct duplicate after Tasks replaces the list');
+}
+
 async function testLocal170() {
   const {p,ctx}=await create({version:5,sound:'pulse',language:'ru'});
   const minute=60000;
@@ -375,6 +418,7 @@ async function testFreeTimer() {
 }
 
 (async () => {
+  testReadingReplacement();
   await testLocal170();
   await testAutoMode();
   await testPreferences();

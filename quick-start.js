@@ -1,12 +1,56 @@
 const {setIcon} = require('obsidian');
 
+const taskRow='li.task-list-item';
+const excluded='.markdown-embed, .internal-embed, .plugin-tasks-query-result, .block-language-tasks, .block-language-dataview, .block-language-dataviewjs, .dataview-result-list-root';
+function openRow(row) {
+  return !row.closest(excluded) && !row.classList.contains('is-checked') &&
+    !row.dataset.task?.trim() && !row.querySelector(':scope > input[type=checkbox]:checked');
+}
+
+function readingButtonLeft(row,bounds) {
+  // Keep the action close to the visible text on wide reading panes.
+  const range=row.ownerDocument.createRange();
+  range.selectNodeContents(row);
+  const nested=row.querySelector(':scope > ul, :scope > ol');
+  if (nested) range.setEndBefore(nested);
+  const end=Array.from(range.getClientRects()).reduce((x,rect)=>
+    rect.top<bounds.top+22 && rect.width>0 ? Math.max(x,rect.right) : x, bounds.left);
+  return end>bounds.left ? Math.min(bounds.right-24,end+7) : bounds.right-24;
+}
+
+// Tasks may replace an entire <li> after our Markdown postprocessor runs.
+// Keep the source range on its section, then resolve the current list on hover.
+function readingTask(row,view,sections,items,cleanTitle) {
+  const path=view.file?.path;
+  if (!path || !openRow(row)) return;
+  let section=row;
+  while (section && section!==view.contentEl && !sections.has(section)) section=section.parentElement;
+  const info=sections.get(section);
+  if (info && info.path!==path) return;
+  const candidates=items.filter(t=>t.path===path && (!info || (t.line>=info.start && t.line<=info.end)));
+  if (!candidates.length) return;
+  // Count only unchecked rows. Read their position now, never from stale
+  // metadata or data-line (relative to a list in some renderers).
+  if (info) {
+    const open=Array.from(section.querySelectorAll(taskRow)).filter(openRow);
+    if (open.length===candidates.length) return candidates[open.indexOf(row)];
+  }
+  // A note may have been rendered before the plugin loaded. Fall back only
+  // to an unambiguous title, excluding subtasks and decorated inline fields.
+  const copy=row.cloneNode(true);
+  for (const el of copy.querySelectorAll('ul, ol, input, button, .list-bullet, .collapse-indicator, .inline-field, .inline-field-standalone, .metadata-container, .tasks-edit, .tasks-postpone, .task-extras, .block-id')) el.remove();
+  const title=cleanTitle(copy.textContent.replace(/[\u200B\uFEFF]/g,''));
+  const matches=candidates.filter(t=>t.title===title);
+  return matches.length===1 ? matches[0] : undefined;
+}
+
 // Keep a single hover control outside the editor's editable DOM. Rendering
 // a task must never add a character, a link or an undo step to the note.
 module.exports = class QuickStart {
-  constructor(plugin) {
+  constructor(plugin,cleanTitle) {
     this.p=plugin;
     const {EditorView}=require('@codemirror/view');
-    const rendered=new WeakMap();
+    const sections=new WeakMap();
     plugin.registerEditorExtension(EditorView.domEventHandlers({
       mouseover:(event,cm)=>{
         if (plugin.s.active || event.buttons) return;
@@ -18,33 +62,24 @@ module.exports = class QuickStart {
         this.show(row,line,view);
       }
     }));
-    // In reading mode, match source positions to the actual section, including
-    // checked and nested list items. Ignore query results and embedded notes.
     plugin.registerMarkdownPostProcessor((el,ctx)=>{
-      const rows=Array.from(el.querySelectorAll('li.task-list-item'));
-      if (!rows.length) return;
+      if (!el.querySelector(taskRow)) return;
       const section=ctx.getSectionInfo(el);
       if (!section) return;
-      const list=plugin.app.metadataCache.getCache(ctx.sourcePath)?.listItems || [];
-      const tasks=list.filter(item=>item.task!=null && item.position.start.line>=section.lineStart &&
-        item.position.start.line<=section.lineEnd);
-      if (tasks.length!==rows.length) return;
-      rows.forEach((row,i)=>{
-        const line=tasks[i].position.start.line;
-        if (tasks[i].task===' ') rendered.set(row,{line,path:ctx.sourcePath});
-      });
+      sections.set(el,{path:ctx.sourcePath,start:section.lineStart,end:section.lineEnd});
     });
-    plugin.registerDomEvent(document,'mouseover',event=>{
+    const hover=event=>{
       if (this.button?.contains(event.target)) return;
       if (this.row && !this.row.contains(event.target)) this.hide();
-      if (plugin.s.active || event.buttons) return;
-      const row=event.target.closest('li.task-list-item');
-      const entry=rendered.get(row);
-      if (!entry || row===this.row || row.closest('.markdown-embed')) return;
+      if (plugin.s.active || event.buttons || !plugin.items.length) return;
+      const row=event.target.closest(taskRow);
+      if (!row || row===this.row) return;
       const view=plugin.view();
-      if (view?.file?.path===entry.path && view.getMode()==='preview' && view.contentEl.contains(row))
-        this.show(row,entry.line,view);
-    });
+      if (view?.getMode()!=='preview' || !view.contentEl.contains(row)) return;
+      const task=readingTask(row,view,sections,plugin.items,cleanTitle);
+      if (task) this.show(row,task.line,view);
+    };
+    plugin.registerDomEvent(document,'mouseover',hover,true);
     plugin.registerDomEvent(document,'scroll',()=>this.hide(),true);
     plugin.registerDomEvent(document,'mouseleave',()=>this.hide());
     plugin.registerDomEvent(document,'keydown',()=>this.hide());
@@ -69,7 +104,8 @@ module.exports = class QuickStart {
     button.className='tpf-quick-start';
     button.title=p.t('Начать')+' · '+p.title(task);
     button.setAttribute('aria-label',button.title);
-    button.style.left=Math.min(bounds.right-24,pane.right-30)+'px';
+    const left=view.getMode()==='preview' ? readingButtonLeft(row,bounds) : bounds.right-24;
+    button.style.left=Math.min(left,pane.right-30)+'px';
     button.style.top=bounds.top+Math.max(0,(Math.min(bounds.height,30)-22)/2)+'px';
     setIcon(button,'play');
     button.onmousedown=e=>e.preventDefault();
