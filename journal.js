@@ -33,7 +33,8 @@ function load(data) {
 
 function record(s,end) {
   const day=dayAt(end);
-  s.history.push({day,end,minutes:Math.round(s.total/60000),title:s.task?.title||'',path:s.task?.path||''});
+  const task=s.task||s.credit;
+  s.history.push({day,end,minutes:Math.round(s.total/60000),title:task?.title||'',path:task?.path||''});
   return day;
 }
 

@@ -1,5 +1,5 @@
 const {Plugin, Notice, Setting, PluginSettingTab, TFile, MarkdownView} = require('obsidian');
-const {cleanTitle, taskAt, tasksInNote} = require('./tasks');
+const {cleanTitle, taskAt, tasksInNote, locateTask, completionEdit, applyEdit} = require('./tasks');
 const Widget = require('./widget');
 const QuickStart = require('./quick-start');
 const {languages,translate,defaultLanguage} = require('./i18n');
@@ -60,6 +60,9 @@ function restore(data, core) {
   s.total = data.total > 0 ? data.total : core.duration(s.phase,...minutes);
   s.saved = data.saved > 0 ? Math.min(data.saved,s.total) : s.total;
   s.started = data.started > 0 ? data.started : 0;
+  if(!s.task && !s.phase && (s.started || s.saved<s.total) &&
+    typeof data.credit?.path==='string' && typeof data.credit.title==='string')
+    s.credit={title:data.credit.title,path:data.credit.path};
   return s;
 }
 
@@ -79,6 +82,7 @@ module.exports = class TaskPomodoro extends Plugin {
     this.items = [];
     this.note = '';
     this.request = 0;
+    this.pinRevision=0;
     this.disposed = false;
     this.journalQueue=Promise.resolve();
     this.journal=journal;
@@ -131,6 +135,7 @@ module.exports = class TaskPomodoro extends Plugin {
       const t = this.s.task;
       if (t && (t.path === old || t.path.startsWith(old+'/'))) {
         t.path = file.path + t.path.slice(old.length);
+        this.checkPinned();
         this.change();
       } else if (!this.s.active) this.schedule();
     }));
@@ -144,9 +149,11 @@ module.exports = class TaskPomodoro extends Plugin {
         this.registerEvent(workspace.on(event, () => this.schedule()));
       }
       this.registerEvent(workspace.on('editor-change', (_editor,info) => {
+        if (this.s.task && info?.file?.path===this.s.task.path) this.checkPinned();
         if (!this.s.active && info?.file?.path === this.view()?.file?.path) this.schedule(180);
       }));
       this.registerEvent(vault.on('modify', file => {
+        if (this.s.task && file.path===this.s.task.path) this.checkPinned();
         if (!this.s.active && file === this.view()?.file) this.schedule(180);
       }));
       this.registerDomEvent(document,'visibilitychange',() => {
@@ -156,6 +163,7 @@ module.exports = class TaskPomodoro extends Plugin {
       this.tick();
       this.widget.draw();
       this.scheduleTick();
+      if(this.s.task) this.checkPinned(0);
       if (!this.s.active) void this.refresh();
     });
   }
@@ -175,6 +183,7 @@ module.exports = class TaskPomodoro extends Plugin {
   renderSettings(parent,close,onLanguage) { return renderSettings(parent,this,close,onLanguage); }
   onunload() {
     this.disposed = true;
+    window.clearTimeout(this.pinTimer);
     this.statsModal?.close();
     this.reports.clear();
     this.quickStart?.hide();
@@ -324,6 +333,8 @@ module.exports = class TaskPomodoro extends Plugin {
   begin(task=null) {
     this.invalidate();
     this.s.active = true;
+    if(task && this.items.some(item=>item.path===task.path && item.line!==task.line && item.text===task.text))
+      task.duplicate=true;
     this.s.task = task;
     this.items = [];
     this.widget?.closeList();
@@ -364,25 +375,107 @@ module.exports = class TaskPomodoro extends Plugin {
     this.reset(0);
     return this.refresh();
   }
+  taskEditor(file) {
+    // Prefer unsaved text, including an editor open in another split.
+    const active=this.view();
+    const source=view=>view?.file===file && view.getMode?.()==='source' && view.editor;
+    return source(active) || this.app.workspace.getLeavesOfType?.('markdown')
+      .map(leaf=>source(leaf.view)).find(Boolean);
+  }
+  async findPinned(file,pin) {
+    const editor=this.taskEditor(file);
+    const text=editor ? editor.getValue() : await this.app.vault.cachedRead(file);
+    if(this.disposed || this.s.task!==pin || file.path!==pin.path) return null;
+    return locateTask(text,pin);
+  }
+  checkPinned(delay=120) {
+    const pin=this.s.task;
+    if(!pin || this.disposed) return;
+    window.clearTimeout(this.pinTimer);
+    const revision=++this.pinRevision;
+    this.pinTimer=window.setTimeout(async()=>{
+      if(this.disposed || this.s.task!==pin) return;
+      const file=this.app.vault.getAbstractFileByPath?.(pin.path);
+      if(!file || !(file instanceof TFile)) return;
+      try {
+        const found=await this.findPinned(file,pin);
+        if(!found || revision!==this.pinRevision || this.s.task!==pin) return;
+        if(found.done) this.detachCompleted(pin);
+        else if(found.line!==pin.line) { pin.line=found.line;this.persist(); }
+      } catch { /* Wait for another change if the file is temporarily unavailable. */ }
+    },delay);
+  }
+  detachCompleted(pin) {
+    const s=this.s;
+    if(this.disposed || s.task!==pin) return;
+    if(s.started && !this.left(Date.now())) this.tick();
+    // Only the focus already under way belongs to the completed task.
+    if(!s.phase && (s.started || s.saved<s.total))
+      s.credit={title:pin.title,path:pin.path};
+    s.task=null;
+    if(!s.phase && !s.started && s.saved===s.total) {
+      s.active=false;
+      s.count=0;
+    }
+    this.widget?.closeList();
+    this.change();
+    if(!s.active) void this.refresh();
+  }
+  async completeTask(pin) {
+    if(!pin || this.disposed || this.s.task!==pin || this.completing===pin) return;
+    const {vault,plugins}=this.app;
+    const file=vault.getAbstractFileByPath(pin.path);
+    if(!(file instanceof TFile) || file.extension!=='md') return new Notice(this.t('Заметка не найдена'));
+    this.completing=pin;
+    const stale=new Error('Stale task');
+    try {
+      const editFor=content=>{
+        if(this.disposed || this.s.task!==pin || file.path!==pin.path) throw stale;
+        const found=locateTask(content,pin);
+        if(!found) throw stale;
+        if(found.done) return null;
+        const tasks=plugins?.getPlugin?.('obsidian-tasks-plugin') || plugins?.plugins?.['obsidian-tasks-plugin'];
+        return completionEdit(found,tasks?.apiV1);
+      };
+      const editor=this.taskEditor(file);
+      if(editor) {
+        const edit=editFor(editor.getValue());
+        if(edit) {
+          const line=edit.line;
+          const offset=line===0 && editor.getLine(0).startsWith('\uFEFF')?1:0;
+          editor.replaceRange(edit.text,{line,ch:edit.from+offset},{line,ch:edit.to+offset});
+        }
+      } else {
+        await vault.process(file,content=>{
+          const edit=editFor(content);
+          return edit ? applyEdit(content,edit) : content;
+        });
+      }
+      this.detachCompleted(pin);
+    } catch(error) {
+      if(!this.disposed && this.s.task===pin)
+        new Notice(this.t(error===stale?'Проверьте исходную задачу в заметке.':'Не удалось отметить задачу в заметке.'));
+    } finally {
+      if(this.completing===pin) this.completing=null;
+    }
+  }
   async jump() {
-    const t = this.s.task;
-    if (!t) return;
-    const file = this.app.vault.getAbstractFileByPath(t.path);
+    const pin=this.s.task;
+    if (!pin) return;
+    const file=this.app.vault.getAbstractFileByPath(pin.path);
     if (!(file instanceof TFile)) return new Notice(this.t('Заметка не найдена'));
     try {
-      const view = this.view();
-      const content = view?.file === file && view.getMode() === 'source'
-        ? view.editor.getValue() : await this.app.vault.cachedRead(file);
-      if (this.disposed || this.s.task !== t) return;
-      const matches = tasksInNote(content,t.path).filter(item => item.text === t.text);
-      const found = matches.find(item => item.line === t.line) || (matches.length === 1 && matches[0]);
-      if (!found) return new Notice(this.t('Задача изменилась или закрыта. Таймер продолжает работу.'));
-      if (found.line !== t.line) { t.line = found.line; this.persist(); }
-      await this.app.workspace.getLeaf(false).openFile(file,{eState:{line:t.line}});
+      const found=await this.findPinned(file,pin);
+      if(this.disposed || this.s.task!==pin) return;
+      if(!found) return new Notice(this.t('Проверьте исходную задачу в заметке.'));
+      if(found.done) return this.detachCompleted(pin);
+      if(found.line!==pin.line) {pin.line=found.line;this.persist();}
+      await this.app.workspace.getLeaf(false).openFile(file,{eState:{line:pin.line}});
     } catch { new Notice(this.t('Не удалось открыть заметку')); }
   }
   setPhase(phase,started=0) {
     const total = this.core.duration(phase,...this.s.minutes);
+    delete this.s.credit;
     Object.assign(this.s,{phase,total,saved:total,started});
   }
   reset(phase) {

@@ -84,7 +84,11 @@
 }
 .tpf-widget .tpf-item+.tpf-item {margin-top:2px}
 .tpf-widget .tpf-line {white-space:nowrap;color:var(--text-muted);font-size:11px}
-.tpf-widget .tpf-task {margin:6px -4px;padding:4px;width:calc(100% + 8px);font-weight:500;font-size:14px}
+.tpf-widget .tpf-pinned {display:flex;align-items:center;margin:7px -3px -3px;gap:1px}
+.tpf-widget .tpf-pinned .tpf-complete {width:26px;height:26px;flex:none;color:var(--sub)}
+.tpf-widget .tpf-pinned .tpf-complete:is(:hover,:focus-visible) {color:var(--accent)}
+.tpf-widget .tpf-pinned .tpf-complete:disabled {opacity:.55;cursor:progress}
+.tpf-widget .tpf-pinned .tpf-task {min-width:0;flex:1;padding:4px;min-height:26px}
 .tpf-widget .tpf-choice,.tpf-widget .tpf-taskname {
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;
   overflow:hidden;overflow-wrap:anywhere;white-space:normal;
@@ -202,7 +206,7 @@
 .tpf-widget .tpf-controls button:hover,.tpf-widget.is-small-tpf .tpf-run:hover {filter:brightness(1.12)}
 .tpf-widget .tpf-controls .tpf-tool:hover {background:color-mix(in srgb,var(--letter) 20%,transparent)}
 .tpf-widget .tpf-controls .tpf-run:focus-visible,.tpf-widget.is-small-tpf .tpf-run:focus-visible {outline:2px solid var(--letter);outline-offset:2px}
-.tpf-widget button.tpf-task {margin:7px -3px -3px;font-size:13px;font-weight:400;gap:7px;color:var(--sub)}
+.tpf-widget button.tpf-task {margin:0;font-size:13px;font-weight:400;gap:7px;color:var(--sub)}
 .tpf-widget .tpf-taskname {flex:1}
 .tpf-widget .tpf-task .tpf-icon svg {width:14px;height:14px}
 .tpf-widget .tpf-task .tpf-icon:last-child {opacity:.6}
@@ -268,7 +272,7 @@
 .tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-header {text-shadow:0 1px 3px #130b26}
 .tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-header button {color:#fffbff;filter:drop-shadow(0 1px 2px #0c081d)}
 .tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-hero .tpf-dot {background:#fff4}
-.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-task,.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-pick {margin-top:10px}
+.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-pinned,.tpf-widget:is([data-look=Sprout],[data-look=Tide]) .tpf-pick {margin-top:10px}
 .tpf-widget[data-look=Sprout] {--face:#392b4a;--letter:#fff4e9;--sub:#f2deef;--accent:#ff967d;--edge:#83617c;border-width:2px}
 .tpf-widget[data-look=Sprout]:not(.is-small-tpf),.tpf-widget[data-look=Sprout].is-small-tpf {border-radius:11px}
 .tpf-widget .tpf-art:after {

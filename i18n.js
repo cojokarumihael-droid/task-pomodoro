@@ -96,7 +96,9 @@ const rows = [
   ['Совпадений нет','No matches','Sin coincidencias','Aucun résultat','Keine Treffer','Nenhum resultado','无匹配项','該当なし','कोई मिलान नहीं मिला','لا توجد نتائج'],
   ['Заметка не найдена','Note not found','No se encontró la nota','Note introuvable','Notiz nicht gefunden','Nota não encontrada','找不到笔记','ノートが見つかりません','नोट नहीं मिला','لم يتم العثور على الملاحظة'],
   ['Не удалось открыть заметку','Could not open note','No se pudo abrir la nota','Impossible d’ouvrir la note','Notiz konnte nicht geöffnet werden','Não foi possível abrir a nota','无法打开笔记','ノートを開けませんでした','नोट नहीं खुल सका','تعذر فتح الملاحظة'],
-  ['Задача изменилась или закрыта. Таймер продолжает работу.','The task changed or was completed. The timer is still running.','La tarea cambió o se completó. El temporizador sigue activo.','La tâche a été modifiée ou terminée. Le minuteur continue.','Die Aufgabe wurde geändert oder erledigt. Der Timer läuft weiter.','A tarefa mudou ou foi concluída. O temporizador continua ativo.','任务已更改或完成。计时器继续运行。','タスクが変更または完了されました。タイマーは継続します。','कार्य बदल गया या पूरा हो गया। टाइमर चलता रहेगा।','تغيّرت المهمة أو اكتملت. لا يزال المؤقت يعمل.'],
+  ['Отметить выполненной','Mark task as done','Marcar como completada','Marquer comme terminée','Als erledigt markieren','Marcar como concluída','标记为完成','完了にする','कार्य पूरा चिह्नित करें','وضع علامة مكتملة'],
+  ['Проверьте исходную задачу в заметке.','Check the original task in the note.','Revisa la tarea original en la nota.','Vérifiez la tâche dans la note.','Ursprüngliche Aufgabe in der Notiz prüfen.','Confira a tarefa na nota original.','请检查笔记中的原任务。','ノートの元のタスクを確認してください。','नोट में मूल कार्य देखें।','تحقق من المهمة الأصلية في الملاحظة.'],
+  ['Не удалось отметить задачу в заметке.','Could not mark the task as done.','No se pudo completar la tarea.','Impossible de terminer la tâche.','Aufgabe konnte nicht abgehakt werden.','Não foi possível concluir a tarefa.','无法完成该任务。','タスクを完了にできませんでした。','कार्य को पूरा चिह्नित नहीं कर सके।','تعذر تعليم المهمة كمكتملة.'],
 
   // Settings
   ['Настройки','Settings','Ajustes','Paramètres','Einstellungen','Configurações','设置','設定','सेटिंग्स','الإعدادات'],

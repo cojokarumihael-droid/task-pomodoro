@@ -39,7 +39,7 @@ function nextComment(line, end) {
   return end;
 }
 
-function* scanNote(content, path, lastLine = Infinity) {
+function* scanNote(content, path, lastLine = Infinity, includeDone = false) {
   const lines = content.replace(/^\uFEFF/, '').split(/\r\n?|\n/);
   let yaml = /^---[ \t]*$/.test(lines[0]);
   let fence = null;
@@ -71,10 +71,13 @@ function* scanNote(content, path, lastLine = Infinity) {
     const hidden = Boolean(comment);
     comment = nextComment(body, comment);
     if (hidden) continue;
-    const task = body.match(/^-[ \t]+\[ \][ \t]+(.*)$/);
-    if (!task) continue;
-    const text = task[1].trim();
-    if (text) yield {path, line, text, title: cleanTitle(text) || 'Задача без названия'};
+    const task = body.match(/^-[ \t]+\[([ xX])\][ \t]+(.*)$/);
+    if (!task || (!includeDone && task[1]!==' ')) continue;
+    const text = task[2].trim();
+    if (!text) continue;
+    const item={path, line, text, title: cleanTitle(text) || 'Задача без названия'};
+    if (includeDone) Object.assign(item,{raw, done:task[1]!==' ', ch:prefix.length+body.indexOf('[')+1});
+    yield item;
   }
 }
 
@@ -90,4 +93,51 @@ function taskAt(content, path, line) {
   return null;
 }
 
-module.exports = {cleanTitle, taskAt, tasksInNote};
+// Keep metadata in the identity. Tasks can append a completion date or
+// move a recurring task. A display title alone is never safe for a write.
+function withoutCompletion(text) {
+  return text.replace(/(?:✅\uFE0F?\s*\d{4}-\d\d-\d\d|[\[(]completion::\s*\d{4}-\d\d-\d\d[\])])/giu,'')
+    .replace(/[ \t]+/g,' ').trim();
+}
+function identity(text) {
+  return text.match(/<!--\s*weekly:([a-z0-9-]+)\s*-->/i)?.[0] ||
+    text.match(/\^[a-zA-Z0-9-]+$/)?.[0];
+}
+function locateTask(content,pin) {
+  const marker=identity(pin.text), original=withoutCompletion(pin.text);
+  const matches=[];
+  for(const item of scanNote(content,pin.path,Infinity,true)) {
+    if(item.text===pin.text || (marker && identity(item.text)===marker) ||
+      (item.done && withoutCompletion(item.text)===original)) {
+      if(item.line===pin.line) return item;
+      matches.push(item);
+    }
+  }
+  return !pin.duplicate && matches.length===1 ? matches[0] : null;
+}
+
+// Tasks supplies its own done date, status and recurrence rules if enabled.
+// Never apply a result that would remove the original task or leave it open.
+function completionEdit(item,api) {
+  if(item.done) return null;
+  const {raw,ch,path,line}=item;
+  if(api?.executeToggleTaskDoneCommand) {
+    const updated=api.executeToggleTaskDoneCommand(raw,path);
+    if(typeof updated!=='string' || !updated.split(/\r?\n/).some(s=>/^(?:[ \t]*>)*[ \t]*-[ \t]+\[[xX]\][ \t]+/.test(s))) {
+      throw new Error('Unsupported task completion');
+    }
+    return {line,from:0,to:raw.length,text:updated.replace(/\r\n/g,'\n')};
+  }
+  return {line,from:ch,to:ch+1,text:'x'};
+}
+function applyEdit(content,edit) {
+  const eol=content.match(/\r\n?|\n/g) || [];
+  const lines=content.split(/\r\n?|\n/);
+  const raw=lines[edit.line];
+  const offset=edit.line===0 && raw.startsWith('\uFEFF')?1:0;
+  const replacement=edit.text.replace(/\n/g,eol[edit.line]||eol[0]||'\n');
+  lines[edit.line]=raw.slice(0,offset+edit.from)+replacement+raw.slice(offset+edit.to);
+  return lines.map((s,i)=>s+(eol[i]||'')).join('');
+}
+
+module.exports={cleanTitle,taskAt,tasksInNote,locateTask,completionEdit,applyEdit};

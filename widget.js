@@ -259,8 +259,15 @@ module.exports = class Widget {
   session(s,hero) {
     const p = this.p, r = this.root;
     if (s.task) {
-      const jump = button(r,'task',null,p.t('К задаче')+' · '+basename(s.task.path),() => p.jump());
-      icon(jump,'square');
+      const pin=s.task;
+      const taskRow=el(r,'pinned');
+      const done=button(taskRow,'complete','square',p.t('Отметить выполненной')+' · '+p.title(pin),async()=>{
+        done.disabled=true;
+        try { await p.completeTask(pin); } finally { done.disabled=false; }
+      });
+      done.setAttribute('role','checkbox');
+      done.setAttribute('aria-checked','false');
+      const jump = button(taskRow,'task',null,p.t('К задаче')+' · '+basename(pin.path),() => p.jump());
       el(jump,'taskname',p.title(s.task),'span').dir='auto';
       icon(jump,'arrow-up-right');
       jump.title = p.title(s.task)+' · '+basename(s.task.path);

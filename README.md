@@ -27,7 +27,9 @@ To work on a specific task, open a note with a Markdown checklist.
 
 Hover over an open checklist item and click **▶** on the right to start immediately. In the editor you can also right-click the task or bind a shortcut to **Start timer for task under cursor**.
 
-To select a task before starting, click **Choose a task**, pick a line, then click **Start**. The picker appears only when the current note has open tasks. It reads the note itself and skips query results from other files. Click the pinned title to return to the original note. Use the square stop button to end the session and clear the link. Your checkboxes stay unchanged.
+To select a task before starting, click **Choose a task**, pick a line, then click **Start**. The picker appears only when the current note has open tasks. It reads the note itself and skips query results from other files. Click the checkbox beside the pinned task to complete it in the source note. Click its title or arrow to jump to the note. Checking the task in the note also removes it from the timer. If a focus interval is already running or paused, it stays on the clock and counts toward that task when it finishes. Subsequent intervals run without a task. The stop button beside the countdown ends the session without checking the task.
+
+When the Tasks plugin is active, Task Pomodoro uses its toggle API for completion dates and recurring tasks. If the task cannot be identified safely or the configured action would remove the original line, complete it in the note instead.
 
 Click **+5** in the expanded timer to extend a running or paused interval by five minutes. This leaves your preset and subsequent intervals unchanged.
 
