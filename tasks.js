@@ -1,12 +1,27 @@
 'use strict';
 
+const comments = /<!--.*?(?:-->|$)|%%.*?(?:%%|$)/g;
+const tomatoPlan = /🍅\uFE0F?\s*(\d+)(?![\d.,:]\d)(?=\s|$|[.,;!?()[\]])/gu;
+const positiveInt = value => Number.isSafeInteger(value) && value > 0;
+
+function planningFields(raw) {
+  const visible = raw.replace(comments, ' ').replace(/`+[^`]+`+/g, ' ');
+  const counts = visible.matchAll(/[\[(]pomo::\s*(\d+)\s*[\])]/gi);
+  const emoji = visible.matchAll(tomatoPlan);
+  const plan = Array.from([...counts, ...emoji], m => Number(m[1])).find(positiveInt);
+  const durations = visible.matchAll(/[\[(]duration::\s*(\d+):([0-5]\d)\s*[\])]/gi);
+  const duration = Array.from(durations, m => Number(m[1]) * 60 + Number(m[2])).find(n=>positiveInt(n) && n<=10800);
+  return {...(plan && {plan}), ...(duration && {duration})};
+}
+
 // Only the presentation changes. The unmodified task text identifies its source.
 function cleanTitle(raw) {
   return raw
-    .replace(/<!--.*?(?:-->|$)|%%.*?(?:%%|$)/g, ' ')
+    .replace(comments, ' ')
     .replace(/!?\[\[([^\[\]]+)\]\]/g, (_, link) => link.split('|').pop())
     .replace(/!?\[([^\[\]]+)\]\([^)]*\)/g, '$1')
     .replace(/\[[^\[\]:]+::[^\]]*\]|\([^():]+::[^)]*\)/g, ' ')
+    .replace(tomatoPlan, ' ')
     .replace(/(?:📅|⏳|🛫|➕|✅|❌|🗓)\uFE0F?\s*\d{4}-\d{2}-\d{2}/gu, ' ')
     .replace(/(?:🔺|⏫|🔼|🔽|⏬|🔻)\uFE0F?/gu, ' ')
     .replace(/\s+\^[a-zA-Z0-9-]+\s*$/, '')
@@ -75,7 +90,7 @@ function* scanNote(content, path, lastLine = Infinity, includeDone = false) {
     if (!task || (!includeDone && task[1]!==' ')) continue;
     const text = task[2].trim();
     if (!text) continue;
-    const item={path, line, text, title: cleanTitle(text) || 'Задача без названия'};
+    const item={path, line, text, title: cleanTitle(text) || 'Задача без названия', ...planningFields(text)};
     if (includeDone) Object.assign(item,{raw, done:task[1]!==' ', ch:prefix.length+body.indexOf('[')+1});
     yield item;
   }

@@ -1,0 +1,21 @@
+[
+  ["Текущая серия", "Current streak", "Racha actual", "Série actuelle", "Aktuelle Serie", "Sequência atual", "当前连续天数", "現在の連続日数", "मौजूदा सिलसिला", "السلسلة الحالية"],
+  ["Лучшая серия", "Best streak", "Mejor racha", "Meilleure série", "Längste Serie", "Melhor sequência", "最长连续天数", "最長連続日数", "सबसे लंबा सिलसिला", "أطول سلسلة"],
+  ["Нет записей о фокусе", "No focus sessions recorded", "No hay sesiones registradas", "Aucune session enregistrée", "Keine Fokuseinheiten erfasst", "Nenhuma sessão registrada", "暂无专注记录", "集中セッションの記録はありません", "कोई फ़ोकस सत्र दर्ज नहीं है", "لا توجد جلسات تركيز مسجلة"],
+  ["Экспорт CSV", "Export CSV", "Exportar CSV", "Exporter en CSV", "CSV exportieren", "Exportar CSV", "导出 CSV", "CSV をエクスポート", "CSV निर्यात करें", "تصدير CSV"],
+  ["Добавить интервал", "Add session", "Añadir sesión", "Ajouter une session", "Einheit hinzufügen", "Adicionar sessão", "添加时段", "セッションを追加", "सत्र जोड़ें", "إضافة جلسة"],
+  ["Редактировать интервал", "Edit session", "Editar sesión", "Modifier la session", "Einheit bearbeiten", "Editar sessão", "编辑时段", "セッションを編集", "सत्र संपादित करें", "تعديل الجلسة"],
+  ["Удалить интервал", "Delete session", "Eliminar sesión", "Supprimer la session", "Einheit löschen", "Excluir sessão", "删除时段", "セッションを削除", "सत्र हटाएँ", "حذف الجلسة"],
+  ["Удалить эту запись из истории?", "Delete this session from history?", "¿Eliminar esta sesión del historial?", "Supprimer cette session de l’historique ?", "Diese Einheit aus dem Verlauf löschen?", "Excluir esta sessão do histórico?", "从历史记录中删除此时段？", "このセッションを履歴から削除しますか？", "यह सत्र इतिहास से हटाएँ?", "هل تريد حذف هذه الجلسة من السجل؟"],
+  ["Удалить", "Delete", "Eliminar", "Supprimer", "Löschen", "Excluir", "删除", "削除", "हटाएँ", "حذف"],
+  ["Дата", "Date", "Fecha", "Date", "Datum", "Data", "日期", "日付", "तारीख", "التاريخ"],
+  ["Время окончания", "End time", "Hora de finalización", "Heure de fin", "Endzeit", "Horário de término", "结束时间", "終了時刻", "समाप्ति का समय", "وقت الانتهاء"],
+  ["Длительность (мин)", "Duration (min)", "Duración (min)", "Durée (min)", "Dauer (Min.)", "Duração (min)", "时长（分钟）", "長さ（分）", "अवधि (मिनट)", "المدة (دقيقة)"],
+  ["Секунды", "Seconds", "Segundos", "Secondes", "Sekunden", "Segundos", "秒", "秒", "सेकंड", "الثواني"],
+  ["Название задачи", "Task title", "Nombre de la tarea", "Nom de la tâche", "Aufgabentitel", "Título da tarefa", "任务名称", "タスク名", "कार्य का नाम", "اسم المهمة"],
+  ["Частичный интервал", "Partial session", "Sesión parcial", "Session partielle", "Angefangene Einheit", "Sessão parcial", "部分完成的时段", "未完了のセッション", "आंशिक सत्र", "جلسة جزئية"],
+  ["Частичный", "Partial", "Parcial", "Partielle", "Angefangen", "Parcial", "部分完成", "未完了", "आंशिक", "جزئية"],
+  ["Проверьте дату, время и длительность до 24 часов.", "Check the date, end time, and duration of up to 24 hours.", "Revisa la fecha, la hora de finalización y la duración máxima de 24 horas.", "Vérifiez la date, l’heure de fin et la durée de 24 heures maximum.", "Prüfe Datum, Endzeit und Dauer von bis zu 24 Stunden.", "Verifique a data, o horário de término e a duração de até 24 horas.", "请检查日期、结束时间和时长（最多 24 小时）。", "日付、終了時刻、長さ（最大24時間）を確認してください。", "तारीख, समाप्ति का समय और 24 घंटे तक की अवधि जाँचें।", "تحقق من التاريخ ووقت الانتهاء والمدة التي تصل إلى 24 ساعة."],
+  ["Запись уже изменилась. Откройте её снова.", "This entry has changed. Open it again.", "Esta entrada ha cambiado. Ábrela de nuevo.", "Cette entrée a changé. Ouvrez-la à nouveau.", "Dieser Eintrag wurde geändert. Öffne ihn erneut.", "Este registro mudou. Abra-o novamente.", "此记录已更改，请重新打开。", "この記録は変更されました。もう一度開いてください。", "यह प्रविष्टि बदल गई है। इसे फिर से खोलें।", "تغير هذا السجل. افتحه مرة أخرى."],
+  ["Не удалось сохранить историю.", "Could not save history.", "No se pudo guardar el historial.", "Impossible d’enregistrer l’historique.", "Der Verlauf konnte nicht gespeichert werden.", "Não foi possível salvar o histórico.", "保存历史记录失败。", "履歴を保存できませんでした。", "इतिहास सेव नहीं हो सका।", "تعذر حفظ السجل."]
+]

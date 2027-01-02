@@ -47,7 +47,9 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   animations.checked=s.animations;
   add(motionRow,'span','field-name','Анимации');
 
-  const fields = add(form,'div','group');
+  const fields = add(form,'details','group');
+  fields.open=true;
+  add(fields,'summary','audio-title','Интервалы');
   const builtins=[[25,5,15],[50,10,30],[90,20,40]];
   const presets=s.presets.slice();
   const presetsRow=add(fields,'div','preset-row');
@@ -72,9 +74,10 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   });
   const values=()=>inputs.map(input=>input.valueAsNumber);
   function matchPreset(){
-    preset.value=values().join('/');
+    const precise=seconds.some(x=>x.valueAsNumber!==0);
+    preset.value=precise?'':values().join('/');
     if (!preset.value) preset.value='';
-    storePreset.disabled=busy || !!preset.value;
+    storePreset.disabled=busy || !!preset.value || precise || values().some(n=>!(n>=1 && n<=180));
     deletePreset.disabled=busy || !presets.some(row=>row.join('/')===preset.value);
   }
   function populatePresets(){
@@ -87,20 +90,29 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     matchPreset();
   }
   translations.push(populatePresets);
+  const seconds=[];
   const inputs = ['Работа','Короткий отдых','Длинный отдых'].map((key,i) => {
     const row = add(fields,'label','field');
     add(row,'span','field-name',key);
-    const input = add(row,'input','minutes');
-    Object.assign(input,{type:'number',inputMode:'numeric',min:'1',max:'180',step:'1',required:true,value:String(s.minutes[i])});
+    const time=add(row,'span','clock-input');
+    time.dir='ltr';
+    const input=add(time,'input','minutes');
+    Object.assign(input,{type:'number',inputMode:'numeric',min:'0',max:'180',step:'1',required:true,value:String(s.minutes[i])});
     input.oninput=()=>{matchPreset();clearError();};
     translations.push(() => input.setAttribute('aria-label',t(key)+' ('+t('мин')+')'));
-    add(row,'span','unit','мин');
+    add(time,'span','unit').textContent=':';
+    const sec=add(time,'input','seconds');
+    Object.assign(sec,{type:'number',inputMode:'numeric',min:'0',max:'59',step:'1',required:true,value:String(s.seconds[i]).padStart(2,'0')});
+    sec.oninput=input.oninput;
+    sec.onblur=()=>{if(sec.validity.valid) sec.value=String(sec.valueAsNumber).padStart(2,'0');};
+    translations.push(()=>sec.setAttribute('aria-label',t(key)+' ('+t('Секунды')+')'));
+    seconds.push(sec);
     return input;
   });
   preset.onchange=()=>{
     if (preset.value) {
       const parts=preset.value.split('/');
-      inputs.forEach((input,i)=>{input.value=parts[i];});
+      inputs.forEach((input,i)=>{input.value=parts[i];seconds[i].value='00';});
       matchPreset();
     } else {
       storePreset.disabled=deletePreset.disabled=true;
@@ -108,6 +120,8 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     }
     clearError();
   };
+  const cycle=field(fields,'Фокусов до длинного отдыха',s.cycle,'number');
+  cycle.min='1';cycle.max='16';cycle.required=true;
   const autoRow = add(fields,'label','auto');
   const auto = add(autoRow,'input','auto-check');
   auto.type='checkbox';
@@ -117,11 +131,14 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     autoRow.title=t('Автоматически начинать следующий интервал');
     auto.setAttribute('aria-description',autoRow.title);
   });
+  const overtime=check(fields,'Сверхурочно',s.overtime);
+  overtime.onchange=()=>{if(overtime.checked) auto.checked=false;};
+  auto.onchange=()=>{if(auto.checked) overtime.checked=false;};
   if (s.started || s.saved<s.total)
     add(fields,'div','hint','Текущий интервал останется без изменений.');
 
-  const audio = add(form,'div','group');
-  add(audio,'div','audio-title','Звук таймера');
+  const audio = add(form,'details','group');
+  add(audio,'summary','audio-title','Звук таймера');
   function soundRow(key) {
     const row=add(audio,'div','audio-row');
     add(row,'span','field-name',key);
@@ -168,6 +185,73 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
       rest.select.value==='custom' ? 'same' : rest.select.value);
   });
   add(audio,'div','hint','До 5 МБ, первые 15 секунд');
+  const ambient=add(form,'details','group');
+  add(ambient,'summary','audio-title','Фоновый звук');
+  const bg={...s.ambience};
+  let background;
+  const row=add(ambient,'div','audio-row');
+  const choice=add(row,'select','select');
+  const hear=btn(row,'preview',null,null,async()=>{
+    if(p.ambient.preview) return stopBackground();
+    stopPreview();
+    const result=p.ambient.play(bg,true,background?.blob);
+    updateBackground();
+    if(await result===false && !disposed) stopBackground();
+  });
+  const slider=add(ambient,'label','level');
+  add(slider,'span','field-name','Громкость');
+  const gain=add(slider,'input','volume');
+  Object.assign(gain,{type:'range',min:'0',max:'100',value:String(bg.volume)});
+  const amount=add(slider,'span','percent');
+  const breaks=check(ambient,'Во время отдыха',bg.breaks);
+  const files=add(ambient,'div','upload-row');
+  const uploadBG=add(files,'input','file');
+  Object.assign(uploadBG,{type:'file',accept:p.extensions,hidden:true});
+  const pickBG=btn(files,'secondary','upload',null,()=>uploadBG.click());
+  const bgLabel=add(pickBG,'span','caption');
+  const removeBG=btn(files,'tool','trash-2',null,()=>{
+    stopBackground();background=null;
+    Object.assign(bg,{name:'',fileId:'',id:bg.id==='custom'?'off':bg.id});
+    choices();
+  });
+  function updateBackground(){
+    amount.textContent=bg.volume+'%';
+    hear.disabled=busy || bg.id==='off';
+    setIcon(hear,p.ambient.preview?'square':'play');
+    label(hear,p.ambient.preview?'Остановить':'Прослушать');
+  }
+  function stopBackground(){
+    if(p.ambient.preview) p.ambient.stop();
+    p.syncAudio();updateBackground();
+  }
+  function choices(){
+    choice.replaceChildren();
+    for(const [id,key] of Object.entries(p.backgrounds)) option(choice,id,t(key));
+    if(bg.name) option(choice,'custom',bg.name);
+    choice.value=bg.id;
+    label(choice,'Фоновый звук');label(removeBG,'Удалить свой звук');
+    bgLabel.textContent=t(bg.name?'Заменить звук':'Добавить звук')+' · 5 MB';
+    removeBG.hidden=!bg.name;
+    updateBackground();
+  }
+  translations.push(choices);
+  choice.onchange=()=>{bg.id=choice.value;stopBackground();};
+  gain.oninput=()=>{
+    bg.volume=Number(gain.value);
+    if(p.ambient.preview) p.ambient.level(bg.volume);
+    updateBackground();
+  };
+  uploadBG.onchange=async()=>{
+    const selected=uploadBG.files?.[0];uploadBG.value='';
+    if(!selected || busy) return;
+    stopBackground();setBusy(true);
+    try {
+      const file=await p.checkFile(selected);
+      if(disposed) return;
+      background=file;bg.name=file.name;bg.id='custom';choices();clearError();
+    } catch {error('Выберите аудиофайл до 5 МБ');}
+    finally {if(!disposed) setBusy(false);}
+  };
   const journal=add(form,'details','group');
   add(journal,'summary','audio-title','Статистика и дневник');
   const j=s.journal;
@@ -191,15 +275,24 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   const format=field(journal,'Формат имени',j.format);
   add(journal,'div','hint','Вставьте отчёт через палитру команд');
   const sync=check(journal,'Записывать свойства',j.sync);
-  const props=add(journal,'div','props');
-  sync.onchange=()=>{props.hidden=!sync.checked;};
-  props.hidden=!sync.checked;
-  const folder=field(props,'Папка дневника',j.folder);
+  const log=check(journal,'Журнал сессий',j.log);
+  const shared=add(journal,'div','props');
+  const folder=field(shared,'Папка дневника',j.folder);
   folder.placeholder='/';
+  add(shared,'div','hint','Только существующие заметки. Пустая папка — всё хранилище.');
+  const props=add(journal,'div','props');
   const minutesKey=field(props,'Время работы',j.minutesKey);
   const countKey=field(props,'Помодоро',j.countKey);
   const hours=check(props,'Записывать в часах',j.hours);
-  add(props,'div','hint','Только существующие заметки. Пустая папка — всё хранилище.');
+  const logging=add(journal,'div','props');
+  const heading=field(logging,'Заголовок',j.heading);
+  const create=check(logging,'Создать заголовок',j.create);
+  const template=field(logging,'Шаблон',j.template);
+  add(logging,'div','hint').textContent='{start} {end} {task} {duration} {date}';
+  log.onchange=sync.onchange=()=>{
+    props.hidden=!sync.checked;logging.hidden=!log.checked;shared.hidden=!log.checked&&!sync.checked;
+  };
+  sync.onchange();
   const message = add(form,'div','hint');
   message.classList.add('tpf-error');
   message.setAttribute('role','alert');
@@ -252,7 +345,8 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   }
   function setBusy(value) {
     busy=value;
-    for (const node of [save,cancel,work.select,rest.select,upload,remove,langs,theme,animations,auto,preset,...inputs]) node.disabled=value;
+    for(const node of form.elements) node.disabled=value;
+    updateBackground();
     matchPreset();
     updatePlay();
   }
@@ -281,13 +375,15 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   form.onsubmit=async event => {
     event.preventDefault();
     if (busy || disposed) return;
-    const invalid=inputs.find(input=>!input.validity.valid);
-    if (invalid) {
-      error('Введите целые числа от 1 до 180 минут.');
-      invalid.focus();
-      return;
+    const invalid=[...inputs,...seconds,cycle].find(x=>!x.validity.valid) || inputs.find((x,i)=>{
+      const n=x.valueAsNumber*60+seconds[i].valueAsNumber;
+      return n<=0||n>10800;
+    });
+    if(invalid) {
+      fields.open=true;error('Интервалы');message.textContent+=' · 00:01 – 180:00 · ×1–16';
+      invalid.focus();return;
     }
-    const report={goal:goal.valueAsNumber,format:format.value.trim(),sync:sync.checked,
+    const report={log:log.checked,heading:heading.value.trim(),create:create.checked,template:template.value.trim(),goal:goal.valueAsNumber,format:format.value.trim(),sync:sync.checked,
       folder:folder.value.trim().replaceAll('\\','/').split('/').filter(Boolean).join('/'),
       minutesKey:minutesKey.value.trim(),countKey:countKey.value.trim(),hours:hours.checked};
     if(!p.journal.valid(report)) {
@@ -297,10 +393,11 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
     }
     stopPreview();
     setBusy(true);
-    const options={journal:report,minutes:values(),presets,theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,
+    const options={seconds:seconds.map(x=>x.valueAsNumber),cycle:cycle.valueAsNumber,overtime:overtime.checked,
+      ambience:{...bg,breaks:breaks.checked},journal:report,minutes:values(),presets,theme:theme.value,animations:animations.checked,autoMode:auto.checked,language,
       sound:work.select.value,breakSound:rest.select.value,volume:Number(volume.value)};
     try {
-      const saved=await p.applySettings(options,file);
+      const saved=await p.applySettings(options,file,background);
       if (!disposed && saved) close();
       else if (!disposed) error('Не удалось сохранить таймер');
     } catch { if (!disposed) error('Не удалось сохранить таймер'); }
@@ -309,6 +406,7 @@ module.exports = function renderSettings(parent,p,close,onLanguage) {
   translateForm();
   return () => {
     disposed=true;
+    if(p.ambient.preview) stopBackground();
     if (playing) stopPreview();
     file=undefined;
   };

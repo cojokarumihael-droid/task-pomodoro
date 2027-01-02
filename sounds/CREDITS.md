@@ -13,3 +13,12 @@
 | pulse.wav | select_005.wav | 0,38 с |
 
 CC0 относится только к встроенным сигналам. На собственные файлы пользователя действуют условия их правообладателей.
+
+## Background loops
+
+The following CC0 recordings were trimmed to 24 seconds, converted to mono MP3 and looped with a crossfade.
+
+- cafe.mp3 — [Nautzera, Freesound 478115](https://freesound.org/people/Nautzera/sounds/478115/)
+- birds.mp3 — [SamsterBirdies, Freesound 639984](https://freesound.org/people/SamsterBirdies/sounds/639984/)
+
+The other eight backgrounds are generated locally with Web Audio.

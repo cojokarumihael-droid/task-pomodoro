@@ -417,7 +417,69 @@ async function testFreeTimer() {
   console.log('PASS: free timer, settings, reload, tab switches, breaks, finish and select');
 }
 
+async function test190() {
+  const {p,ctx}=await create({minutes:[0,0,0],seconds:[3,2,4],cycle:2,autoMode:true});
+  assert.equal(p.s.total,3000);
+  const tasks=p.tasksInNote('- [ ] First [duration:: 00:05] 🍅 3\n- [ ] Second\n- [ ] Next [duration:: 00:07]','A.md');
+  p.s.pending.push(tasks[2]);
+  assert.ok(p.choosePlan(tasks.slice(0,2)));
+  assert.equal(p.s.total,5000);
+  now+=2000;p.toggle();await p.queue;
+  const {p:q}=await create(ctx.data);
+  assert.equal(q.s.extraTasks.length,1);
+  assert.equal(q.s.pending.length,1);
+  q.toggle();now+=3000;q.tick();
+  assert.equal(q.s.task.title,'Next');
+  assert.equal(q.s.phase,1);
+  const day=q.s.history[0].day;
+  const summary=q.journal.summary(q.s.history,day,'day');
+  assert.deepEqual(summary.tasks.map(t=>t.seconds),[3,2]);
+  assert.equal(summary.count,1);
+  now+=2000;q.tick();
+  assert.equal(q.s.total,7000);
+  now+=7000;q.tick();
+  assert.equal(q.s.phase,2);
+  now+=4000;q.tick();
+  assert.equal(q.s.count,0);
+  now+=2500;q.saveEarly();
+  assert.equal(q.s.history.at(-1).partial,true);
+  const partial=q.journal.summary(q.s.history,day,'day');
+  assert.equal(partial.seconds,14);
+  assert.equal(partial.days.get(day),2);
+  assert.equal(partial.count,2);
+  q.toggle();now+=1200;await q.finish();
+  assert.equal(q.s.history.length,3);
+  assert.equal(q.s.active,false);
+  const {p:r,ctx:rc}=await create({minutes:[0,0,0],seconds:[2,3,4],cycle:1,overtime:true});
+  r.toggle();now+=3500;r.tick();r.toggle();
+  assert.equal(r.overMs(),1500);assert.equal(rc.rings,1);
+  await r.queue;
+  const {p:s}=await create(rc.data);
+  now+=10000;
+  assert.equal(s.overMs(),1500);
+  s.toggle();now+=2500;s.endOvertime();s.endOvertime();
+  assert.equal(s.s.history.length,1);
+  assert.equal(s.s.history[0].seconds,6);
+  assert.equal(s.s.phase,2);
+  const j={...q.s.journal,log:true,create:true};
+  const source='---\r\ntitle: Test\r\n---\r\n~~~\r\n## Pomodoro\r\n~~~\r\nPrivate';
+  const write=(body,prev,report=partial)=>q.journal.updateLog(body,j,report,'Free',prev);
+  const first=write(source);
+  assert.ok(first.body.startsWith(source));
+  assert.equal(write(first.body,first.receipt).body,first.body);
+  assert.throws(()=>write(first.body.replace('First','Manual'),first.receipt));
+  assert.throws(()=>write(source,first.receipt));
+  assert.throws(()=>write('## Pomodoro\n## Pomodoro'));
+  assert.throws(()=>q.journal.updateLog(source,{...j,create:false},partial,'',null));
+  const empty=write(first.body,first.receipt,{rows:[]});
+  assert.equal(empty.receipt,'');
+  assert.ok(empty.body.includes('Private')&&!empty.body.includes('task-pomodoro:start'));
+  for(const instance of [p,q,r,s]) instance.onunload();
+  console.log('PASS: precise timers, resumed plan, splits, queue, long break, partial, discard, overtime and journal protection');
+}
+
 (async () => {
+  await test190();
   testReadingReplacement();
   await testLocal170();
   await testAutoMode();

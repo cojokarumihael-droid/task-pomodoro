@@ -12,8 +12,16 @@ const sounds = Object.entries(soundFiles).map(([id,name]) => {
   if (wav.toString('ascii',0,4)!=='RIFF' || wav.toString('ascii',8,12)!=='WAVE') throw Error('Not WAV: '+id);
   return {id,name,src:'data:audio/wav;base64,'+wav.toString('base64')};
 });
-for (const name of ['tasks','widget','quick-start','audio','i18n','settings','themes','journal','stats']) {
+for (const name of ['tasks','widget','quick-start','audio','i18n','settings','themes','journal','stats','planner','ambient']) {
   let source = fs.readFileSync(name+'.js','utf8');
+  if(name==='ambient') for(const id of ['birds','cafe']) {
+    source=source.replace('__'+id.toUpperCase()+'__',()=>fs.readFileSync('sounds/'+id+'.mp3').toString('base64'));
+  }
+  if(name==='i18n') for(const id of ['extra','history','planner']) {
+    const rows=require('./'+id+'.lang.json');
+    if(rows.some(row=>row.length!==10)) throw Error('Missing translation: '+id);
+    source=source.replace("require('./"+id+".lang.json')",()=>JSON.stringify(rows));
+  }
   if (name==='audio') source = source.replace('__SOUNDS__',()=>JSON.stringify(sounds));
   plugin = plugin.replace("require('./"+name+"')", () =>
     "(() => {\nconst module = { exports: {} };\n"+source+"\nreturn module.exports;\n})()");

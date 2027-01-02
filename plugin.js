@@ -8,6 +8,8 @@ const renderSettings = require('./settings');
 const themes = require('./themes');
 const journal = require('./journal');
 const stats = require('./stats');
+const planner=require('./planner');
+const ambient=require('./ambient');
 const phases = ['Фокус', 'Перерыв', 'Длинный перерыв'];
 const defaults = [25, 5, 15];
 const validMinutes = n => Number.isInteger(n) && n >= 1 && n <= 180;
@@ -16,6 +18,10 @@ const validPresets = list => Array.isArray(list) && list.every(validTriplet);
 const validVolume = n => Number.isInteger(n) && n >= 0 && n <= 100;
 const validSound = (id,customId) => id==='off' || (id==='custom' && !!customId) || sounds.some(s=>s.id===id);
 
+const validTime=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===3&&b.length===3&&
+  defaults.every((_,i)=>Number.isInteger(a[i])&&a[i]>=0&&Number.isInteger(b[i])&&b[i]>=0&&b[i]<60&&
+    a[i]*60+b[i]>0&&a[i]*60+b[i]<=10800);
+const validCycle=n=>Number.isInteger(n)&&n>=1&&n<=16;
 class Preferences extends PluginSettingTab {
   constructor(app, owner) {
     super(app, owner);
@@ -34,8 +40,10 @@ class Preferences extends PluginSettingTab {
 }
 
 function restore(data, core) {
-  const minutes = defaults.map((n,i) => validMinutes(data?.minutes?.[i]) ? data.minutes[i] : n);
-  const total = core.duration(0,...minutes);
+  const precise=validTime(data?.minutes,data?.seconds);
+  const seconds=precise?[...data.seconds]:[0,0,0];
+  const minutes = precise?[...data.minutes]:defaults.map((n,i) => validMinutes(data?.minutes?.[i]) ? data.minutes[i] : n);
+  const total=core.interval(minutes[0],seconds[0]);
   const customId = typeof data?.customId==='string' ? data.customId : '';
   const customName = customId && typeof data?.customName==='string' ? data.customName : '';
   const language = typeof data?.language==='string' && Object.hasOwn(languages,data.language) ? data.language : defaultLanguage;
@@ -44,7 +52,10 @@ function restore(data, core) {
   const theme = themes.names.includes(data?.theme) ? data.theme : 'Sprout';
   const breakSound = validSound(data?.breakSound,customId) ? data.breakSound : 'same';
   const presets = validPresets(data?.presets) ? data.presets.map(row=>[...row]) : [];
-  const s = {version:7,...journal.load(data),
+  const s = {version:8,seconds,cycle:validCycle(data?.cycle)?data.cycle:4,
+    overtime:data?.overtime===true && !data?.autoMode,over:false,extraMs:0,
+    logs:data?.logs && typeof data.logs==='object'?data.logs:{},
+    ...planner.restore(data||{}),ambience:ambient.restore(data?.ambience),...journal.load(data),
     receipts:data?.receipts && typeof data.receipts==='object' && !Array.isArray(data.receipts)?data.receipts:{}, theme,animations:data?.animations!==false, minutes, presets, language,volume,sound,breakSound,customId,customName,autoMode:data?.autoMode===true,
     active:false, task:null, count:0, phase:0, started:0, saved:total, total};
   const t = data?.task;
@@ -56,13 +67,17 @@ function restore(data, core) {
   // A session can be active without a task, including during pauses and breaks.
   s.active = true;
   s.phase = [0,1,2].includes(data.phase) ? data.phase : 0;
-  s.count = Number.isInteger(data.count) ? Math.max(0,Math.min(4,data.count)) : 0;
-  s.total = data.total > 0 ? data.total : core.duration(s.phase,...minutes);
+  s.count = Number.isInteger(data.count) ? Math.max(0,Math.min(s.cycle,data.count)) : 0;
+  s.total = data.total > 0 ? data.total : core.interval(minutes[s.phase],seconds[s.phase]);
+  if(!s.phase && Number.isSafeInteger(data.focusStart)) s.focusStart=data.focusStart;
   s.saved = data.saved > 0 ? Math.min(data.saved,s.total) : s.total;
   s.started = data.started > 0 ? data.started : 0;
+  if(!s.phase && data.over===true) {
+    s.over=true;s.saved=0;s.extraMs=Math.max(0,Number(data.extraMs)||0);
+  }
   if(!s.task && !s.phase && (s.started || s.saved<s.total) &&
     typeof data.credit?.path==='string' && typeof data.credit.title==='string')
-    s.credit={title:data.credit.title,path:data.credit.path};
+    s.credit={...data.credit};
   return s;
 }
 
@@ -72,6 +87,9 @@ module.exports = class TaskPomodoro extends Plugin {
     this.core = (await WebAssembly.instantiate(bytes)).instance.exports;
     this.queue = Promise.resolve();
     this.s = restore(await this.loadData(),this.core);
+    Object.assign(this,{planner,tasksInNote,taskAt});
+    this.ambient=new ambient.Engine(store,()=>new Notice(this.t('Не удалось воспроизвести звук')));
+    this.backgrounds=ambient.names;
     this.themes = themes;
     this.languages = languages;
     this.sounds = sounds;
@@ -132,12 +150,16 @@ module.exports = class TaskPomodoro extends Plugin {
         .onClick(()=>this.startTask(task,editor.getValue())));
     }));
     this.registerEvent(vault.on('rename', (file,old) => {
-      const t = this.s.task;
-      if (t && (t.path === old || t.path.startsWith(old+'/'))) {
-        t.path = file.path + t.path.slice(old.length);
-        this.checkPinned();
-        this.change();
-      } else if (!this.s.active) this.schedule();
+      const s=this.s;
+      let changed=false;
+      for(const task of [s.task,s.credit,...s.extraTasks,...s.pending]) {
+        if(task && (task.path===old || task.path.startsWith(old+'/'))) {
+          task.path=file.path+task.path.slice(old.length);
+          changed=true;
+        }
+      }
+      if(changed) {this.checkPinned();this.change();}
+      if(!s.active) this.schedule();
     }));
     workspace.onLayoutReady(() => {
       if (this.disposed) return;
@@ -162,6 +184,7 @@ module.exports = class TaskPomodoro extends Plugin {
       });
       this.tick();
       this.widget.draw();
+      this.syncAudio();
       this.scheduleTick();
       if(this.s.task) this.checkPinned(0);
       if (!this.s.active) void this.refresh();
@@ -174,8 +197,28 @@ module.exports = class TaskPomodoro extends Plugin {
     }
   }
   writeJournal(day) {
-    if(!this.s.journal.sync) return;
+    if(!this.s.journal.sync && !this.s.journal.log) return;
     this.journalQueue=this.journalQueue.then(()=>journal.sync(this,day));
+  }
+  async replaceHistory(rows,days) {
+    const original=this.s.history;
+    const length=rows.length;
+    this.s.history=rows;
+    this.persist();
+    if(await this.queue===false) {
+      this.s.history=original.concat(rows.slice(length));
+      this.persist();
+      return false;
+    }
+    this.refreshReports();
+    this.widget?.draw();
+    for(const day of new Set(days)) this.writeJournal(day);
+    return true;
+  }
+  syncAudio() {
+    const s=this.s,a=s.ambience;
+    if(!this.disposed && !this.ambient.preview)
+      void this.ambient.play(s.started && (!s.phase || a.breaks)?a:{id:'off'});
   }
   createWidget() { return new Widget(this); }
   t(key,language=this.s.language) { return translate(language,key); }
@@ -185,6 +228,8 @@ module.exports = class TaskPomodoro extends Plugin {
     this.disposed = true;
     window.clearTimeout(this.pinTimer);
     this.statsModal?.close();
+    this.plannerModal?.close();
+    this.ambient.stop(true);
     this.reports.clear();
     this.quickStart?.hide();
     window.clearTimeout(this.clockTimer);
@@ -209,6 +254,7 @@ module.exports = class TaskPomodoro extends Plugin {
       .catch(() => { new Notice(this.t('Не удалось сохранить таймер')); return false; });
   }
   change() {
+    this.syncAudio();
     this.persist();
     this.widget?.draw();
     this.scheduleTick();
@@ -217,7 +263,7 @@ module.exports = class TaskPomodoro extends Plugin {
     window.clearTimeout(this.clockTimer);
     if (this.disposed || !this.s.started) return;
     const left=this.left(Date.now());
-    const delay=left ? (left-1)%1000+1 : 1;
+    const delay=this.s.over ? 1000-this.overMs()%1000 : left ? (left-1)%1000+1 : 1;
     this.clockTimer=window.setTimeout(() => {
       this.tick();
       this.scheduleTick();
@@ -225,17 +271,17 @@ module.exports = class TaskPomodoro extends Plugin {
   }
   setMinutes(minutes) {
     const {language,sound,volume} = this.s;
-    return this.configure({minutes,language,sound,volume});
+    return this.configure({minutes,seconds:[0,0,0],language,sound,volume});
   }
-  configure({minutes,language,sound,volume,journal:options=this.s.journal,breakSound=this.s.breakSound,presets=this.s.presets,autoMode=this.s.autoMode,theme=this.s.theme,animations=this.s.animations,customId=this.s.customId,customName=this.s.customName}) {
+  configure({minutes,seconds=this.s.seconds,cycle=this.s.cycle,overtime=this.s.overtime,ambience=this.s.ambience,language,sound,volume,journal:options=this.s.journal,breakSound=this.s.breakSound,presets=this.s.presets,autoMode=this.s.autoMode,theme=this.s.theme,animations=this.s.animations,customId=this.s.customId,customName=this.s.customName}) {
     if (!journal.valid(options)) return false;
     if (!themes.names.includes(theme) || typeof animations!=='boolean') return false;
     if (typeof autoMode!=='boolean') return false;
     if (!Object.hasOwn(languages,language) || !validVolume(volume) || !validSound(sound,customId)) return false;
     if (breakSound!=='same' && !validSound(breakSound,customId)) return false;
-    if (!validTriplet(minutes) || !validPresets(presets)) return false;
+    if (!validCycle(cycle) || typeof overtime!=='boolean' || !validTime(minutes,seconds) || !validPresets(presets)) return false;
     const s = this.s;
-    const updateReady = !s.started && s.saved === s.total && s.minutes[s.phase] !== minutes[s.phase];
+    const updateReady = !s.started && s.saved === s.total && (s.minutes[s.phase] !== minutes[s.phase] || s.seconds[s.phase]!==seconds[s.phase]);
     if (s.sound!==sound || s.breakSound!==breakSound || s.volume!==volume || customId!==s.customId) this.player.stop();
     if (language !== s.language) {
       for (const {registered,label} of this.commandLabels) {
@@ -244,13 +290,19 @@ module.exports = class TaskPomodoro extends Plugin {
           registered.name = registered.name.slice(0,-old.length)+this.t(label,language);
       }
     }
-    Object.assign(s,{journal:options,language,sound,breakSound,presets:presets.map(row=>[...row]),volume,autoMode,theme,animations,customId,customName,minutes:[...minutes]});
+    Object.assign(s,{seconds:[...seconds],cycle,overtime:overtime && !autoMode,ambience:ambient.restore(ambience),journal:options,language,sound,breakSound,presets:presets.map(row=>[...row]),volume,autoMode,theme,animations,customId,customName,minutes:[...minutes]});
     if (updateReady) this.reset(s.phase);
     else this.change();
     this.refreshReports();
     return true;
   }
-  async applySettings(options,file) {
+  async applySettings(options,file,background) {
+    const prior=this.s.ambience.fileId;
+    if(background) {
+      options.ambience.fileId='bg-'+crypto.randomUUID();
+      options.ambience.name=background.name;
+      await store('put',options.ambience.fileId,background.blob);
+    }
     const old = this.s.customId;
     if (file !== undefined) {
       options.customId = file ? Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('') : '';
@@ -258,12 +310,14 @@ module.exports = class TaskPomodoro extends Plugin {
       if (file) await store('put',options.customId,file.blob);
     }
     if (this.disposed || !this.configure(options)) {
+      if(background) await store('delete',options.ambience.fileId);
       if (file) await store('delete',options.customId);
       return false;
     }
     const saved = await this.queue;
     if (saved === false) return false;
-    if (options.journal?.sync) this.writeJournal(journal.dayAt(Date.now()));
+    if(prior && prior!==this.s.ambience.fileId) await store('delete',prior).catch(console.warn);
+    if (options.journal?.sync || options.journal?.log) this.writeJournal(journal.dayAt(Date.now()));
     if (file !== undefined && old) await store('delete',old).catch(console.warn);
     return true;
   }
@@ -336,6 +390,8 @@ module.exports = class TaskPomodoro extends Plugin {
     if(task && this.items.some(item=>item.path===task.path && item.line!==task.line && item.text===task.text))
       task.duplicate=true;
     this.s.task = task;
+    this.s.extraTasks=[];
+    this.setPhase(0);
     this.items = [];
     this.widget?.closeList();
   }
@@ -353,9 +409,25 @@ module.exports = class TaskPomodoro extends Plugin {
     this.toggle();
     this.show();
   }
+  choosePlan(tasks) {
+    if(this.disposed || this.s.active || !tasks.length) return false;
+    this.begin({...tasks[0]});
+    this.s.extraTasks=tasks.slice(1).map(t=>({...t}));
+    this.checkPinned(0);
+    this.toggle();
+    this.show();
+    return true;
+  }
+  advancePlan() {
+    const s=this.s;
+    if(!planner.advance(this) && !s.task && s.extraTasks.length) {
+      s.task=s.extraTasks.shift();
+      this.checkPinned(0);
+    }
+  }
   canExtend() {
     const s=this.s;
-    return s.active && !!(s.started || s.saved<s.total) && s.total+300000<=999*60000;
+    return s.active && !s.over && !!(s.started || s.saved<s.total) && s.total+300000<=999*60000;
   }
   extend() {
     if (!this.canExtend()) return;
@@ -366,11 +438,39 @@ module.exports = class TaskPomodoro extends Plugin {
     this.s.saved+=300000;
     this.change();
   }
+  elapsed(now=Date.now()) { return this.s.total-this.left(now)+this.overMs(now); }
+  overMs(now=Date.now()) {
+    const s=this.s;
+    return s.over?s.extraMs+(s.started?Math.max(0,now-s.started):0):0;
+  }
+  saveEarly() {
+    const s=this.s,now=Date.now();
+    if(!s.active || s.phase) return;
+    if(s.over) return this.endOvertime();
+    if(!this.left(now)) return this.tick(now);
+    if(this.elapsed(now)<1000) return;
+    const day=journal.record(s,now,this.elapsed(now),true);
+    s.started=0;
+    this.finish();
+    this.refreshReports();
+    this.writeJournal(day);
+  }
+  endOvertime() {
+    const s=this.s;
+    if(!s.over) return;
+    const now=Date.now(),day=journal.record(s,now,this.elapsed(now));
+    const next=this.core.next_phase(0,s.count,s.cycle);
+    s.count++;
+    this.advancePlan();
+    this.setPhase(next);
+    this.widget?.closeList();
+    this.change();this.refreshReports();this.writeJournal(day);
+  }
   finish() {
     if(this.s.started && !this.left(Date.now())) this.tick();
     this.player.stop();
     this.invalidate();
-    Object.assign(this.s, {active:false,task:null,count:0});
+    Object.assign(this.s, {active:false,task:null,count:0,extraTasks:[]});
     this.widget?.closeList();
     this.reset(0);
     return this.refresh();
@@ -409,13 +509,15 @@ module.exports = class TaskPomodoro extends Plugin {
     const s=this.s;
     if(this.disposed || s.task!==pin) return;
     if(s.started && !this.left(Date.now())) this.tick();
+    if(s.task!==pin) return;
     // Only the focus already under way belongs to the completed task.
     if(!s.phase && (s.started || s.saved<s.total))
-      s.credit={title:pin.title,path:pin.path};
+      s.credit={title:pin.title,path:pin.path,plan:pin.plan,duration:pin.duration};
     s.task=null;
     if(!s.phase && !s.started && s.saved===s.total) {
       s.active=false;
       s.count=0;
+      this.setPhase(0);
     }
     this.widget?.closeList();
     this.change();
@@ -473,8 +575,15 @@ module.exports = class TaskPomodoro extends Plugin {
       await this.app.workspace.getLeaf(false).openFile(file,{eState:{line:pin.line}});
     } catch { new Notice(this.t('Не удалось открыть заметку')); }
   }
+  duration(phase) {
+    const s=this.s;
+    return phase===0 && Number.isInteger(s.task?.duration) && s.task.duration>0 && s.task.duration<=10800 ?
+      s.task.duration*1000 : this.core.interval(s.minutes[phase],s.seconds[phase]);
+  }
   setPhase(phase,started=0) {
-    const total = this.core.duration(phase,...this.s.minutes);
+    const total=this.duration(phase);
+    this.s.over=false;this.s.extraMs=0;
+    this.s.focusStart=phase?0:started;
     delete this.s.credit;
     Object.assign(this.s,{phase,total,saved:total,started});
   }
@@ -496,33 +605,53 @@ module.exports = class TaskPomodoro extends Plugin {
   toggle() {
     const now = Date.now(), s = this.s;
     if (!s.active) this.begin();
+    if(s.over) {
+      s.extraMs=this.overMs(now);
+      s.started=s.started?0:now;
+      this.change();return;
+    }
     if (s.started) {
       if (!this.left(now)) {
         this.tick(now);
-        if (!s.started) return;
+        if (!s.started || s.over) return;
       }
       s.saved = this.left(now);
       s.started = 0;
-    } else { this.player.stop(); s.started = now; }
+    } else {
+      this.player.stop();
+      if(!s.phase && !s.focusStart) s.focusStart=now-(s.total-s.saved);
+      s.started = now;
+    }
     this.change();
   }
   tick(now=Date.now()) {
     const s = this.s;
     if (!s.active) return;
+    if(s.over) {
+      if(this.elapsed(now)>=86400000) return this.endOvertime();
+      this.widget?.paint();return;
+    }
     if (s.started && !this.left(now)) {
       // Anchor transitions to the deadline so delayed ticks never extend a phase.
       // A full cycle returns to the same state, even after a long device sleep.
       let boundary = s.started + s.saved;
       // Only record the focus that actually started. Do not invent sessions
       // for automatic cycles skipped while the device was sleeping.
-      const completed = !s.phase && journal.record(s,boundary);
-      if (s.autoMode) {
-        const [work,short,long] = s.minutes;
-        const cycle = (4*work + 3*short + long)*60000;
-        boundary += Math.floor((now-boundary)/cycle)*cycle;
+      if(!s.phase && s.overtime && !s.autoMode) {
+        s.over=true;s.started=boundary;s.saved=0;
+        this.widget?.closeList();this.change();void this.ring();
+        new Notice(this.t('Сверхурочно'));return;
       }
+      const prefix=s.task?this.title(s.task)+'\n':'';
+      const completed = !s.phase && journal.record(s,boundary);
+      if(completed) this.advancePlan();
+      if (s.autoMode) {
+        const cycle=s.cycle*this.duration(0)+(s.cycle-1)*this.duration(1)+this.duration(2);
+        boundary+=Math.floor((now-boundary)/cycle)*cycle;
+      }
+      this.widget?.closeList();
       do {
-        const next = this.core.next_phase(s.phase,s.count);
+        const next = this.core.next_phase(s.phase,s.count,s.cycle);
         if (!s.phase) s.count++;
         else if (s.phase === 2) s.count = 0;
         this.setPhase(next,s.autoMode ? boundary : 0);
@@ -534,8 +663,7 @@ module.exports = class TaskPomodoro extends Plugin {
         this.writeJournal(completed);
       }
       void this.ring(s.phase===0);
-      const prefix = s.task ? this.title(s.task)+'\n' : '';
-      const phase = this.t(phases[s.phase])+' · '+s.minutes[s.phase]+' '+this.t('мин');
+      const phase = this.t(phases[s.phase])+' · '+Math.floor(s.total/60000)+':'+String(s.total/1000%60).padStart(2,'0');
       const message = s.autoMode ? phase : s.phase ? this.t('Фокус завершён.')+' '+phase : this.t('Отдых окончен. Можно начать фокус.');
       new Notice(prefix+message,9000);
     }

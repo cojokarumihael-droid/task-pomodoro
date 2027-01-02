@@ -169,17 +169,18 @@ module.exports = class Widget {
       button(header,'run',s.started?'pause':'play',p.t(s.started?'Пауза':s.saved<s.total?'Продолжить':'Начать'),()=>p.toggle());
       button(header,'tool','maximize-2',p.t('Развернуть'),() => this.expand());
     } else {
-      el(header,'brand',s.active ? p.t(['Фокус','Перерыв','Длинный отдых'][s.phase]) : 'Pomodoro');
+      el(header,'brand',s.active ? p.t(s.over?'Сверхурочно':['Фокус','Перерыв','Длинный отдых'][s.phase]) : 'Pomodoro');
       if (s.active) {
         const dots = el(header,'dots');
-        dots.title = p.t('Сессий в цикле')+' · '+s.count+' '+p.t('из')+' 4';
-        for (let i=0;i<4;i++) el(dots,i<s.count?'done':'dot');
+        dots.title = p.t('Сессий в цикле')+' · '+s.count+' '+p.t('из')+' '+s.cycle;
+        if(s.cycle>4) dots.textContent=s.count+'/'+s.cycle;
+        else for (let i=0;i<s.cycle;i++) el(dots,i<s.count?'done':'dot');
         if (p.canExtend()) {
           const extra=button(header,'extend',null,p.t('Добавить 5 минут'),()=>p.extend());
           extra.textContent='+5';
           extra.dir='ltr';
         }
-        if (!s.started && s.saved<s.total)
+        if (!this.confirming && !s.over && !s.started && s.saved<s.total)
           button(header,'tool','rotate-ccw',p.t('Сбросить интервал'),() => p.reset(s.phase));
       }
       const tools = el(header,'tools');
@@ -194,6 +195,7 @@ module.exports = class Widget {
       this.session(s,hero);
       if (!s.active && p.items.length) this.chooser(typing,scroll);
       else if (!s.active) this.closeList();
+      if(!this.confirming && !this.list) p.planner.mount(p,r);
     }
     this.paint();
     this.place();
@@ -268,25 +270,43 @@ module.exports = class Widget {
       done.setAttribute('role','checkbox');
       done.setAttribute('aria-checked','false');
       const jump = button(taskRow,'task',null,p.t('К задаче')+' · '+basename(pin.path),() => p.jump());
-      el(jump,'taskname',p.title(s.task),'span').dir='auto';
+      el(jump,'taskname',p.title(s.task)+(s.extraTasks.length?' +'+s.extraTasks.length:''),'span').dir='auto';
       icon(jump,'arrow-up-right');
-      jump.title = p.title(s.task)+' · '+basename(s.task.path);
+      jump.title = [s.task,...s.extraTasks].map(t=>p.title(t)+' · '+basename(t.path)).join('\n');
     }
     const row = el(hero,'controls');
     this.time = el(row,'time');
     const label = p.t(s.started ? 'Пауза' : s.saved<s.total ? 'Продолжить' : 'Начать');
-    button(row,'run',s.started?'pause':'play',label,() => p.toggle());
+    button(row,'run',s.started?'pause':'play',label,() => {this.closeList();p.toggle();});
     if (s.theme==='Ink') this.fill = el(el(hero,'track'),'fill');
     if (!s.active) {
       row.classList.add('tpf-ready');
       return;
     }
+    if(s.over) {
+      button(row,'tool','check',p.t('Завершить'),()=>p.endOvertime());
+      return;
+    }
     button(row,'tool','square',p.t('Завершить сессию'),() => {
       if (!s.started && s.saved===s.total && !s.count && !s.phase) return p.finish();
+      if (!this.confirming && !s.phase && s.started) {
+        p.toggle();
+        if(s.phase || s.over) return;
+      }
       this.confirming = !this.confirming;
       this.draw();
     });
     if (this.confirming) {
+      const partial=!s.phase && p.elapsed()>=1000;
+      if(partial) {
+        el(r,'warning',clock(Math.floor(p.elapsed()/1000))+' · '+p.t('Завершить сессию'));
+        const actions=el(r,'actions');
+        actions.classList.add('tpf-partial');
+        textButton(actions,'secondary',null,p.t('Продолжить'),()=>{this.closeList();p.toggle();});
+        textButton(actions,'secondary',null,p.t('Удалить'),()=>p.finish());
+        textButton(actions,'run',null,p.t('Сохранить'),()=>p.saveEarly());
+        return;
+      }
       el(r,'warning',p.t('Завершить сессию и сбросить цикл?'));
       const actions = el(r,'actions');
       textButton(actions,'secondary',null,p.t('Отмена'),() => this.expand());
@@ -299,10 +319,11 @@ module.exports = class Widget {
   paint() {
     const p = this.p;
     if (!this.time) return;
-    const ms = p.left(Date.now()), display = clock(p.core.seconds(ms));
+    const ms = p.left(Date.now()), display = p.s.over?'+'+clock(Math.floor(p.overMs()/1000)):clock(p.core.seconds(ms));
+    this.time.classList.toggle('tpf-over',p.s.over);
     if (this.display===display) return;
     this.display=display;
-    if (!this.editing && p.s.theme==='Flip') p.themes.digits(this.time,display);
+    if (!p.s.over && !this.editing && p.s.theme==='Flip') p.themes.digits(this.time,display);
     else this.time.textContent = display;
     const elapsed=1-ms/p.s.total;
     if (this.fill) this.fill.style.width = (elapsed*100)+'%';

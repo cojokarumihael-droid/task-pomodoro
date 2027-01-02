@@ -441,3 +441,136 @@ body .tpf-quick-start svg {width:12px;height:12px;fill:currentColor;pointer-even
   .tpj-report button {padding:3px 6px}
   .tpj-report .tpj-info {font-size:10px}
 }
+
+.tpf-settings .tpf-group .tpf-field {grid-template-columns:1fr 114px}
+.tpf-settings .tpf-clock-input {display:grid;align-items:center;gap:4px;grid-template-columns:1fr auto 1fr}
+.tpf-settings .tpf-clock-input input[type=number] {width:100%;text-align:center;min-width:0;padding:3px;height:30px;font-size:14px;font-variant-numeric:tabular-nums}
+.tpf-settings .tpf-clock-input input::-webkit-inner-spin-button {appearance:none}
+.tpf-settings .tpf-locale input.tpf-journal-input {flex-shrink:0}
+.tpf-settings .tpf-group .tpf-props[hidden] {display:none}
+.tpf-widget .tpf-partial {flex-wrap:wrap;gap:4px}
+.tpf-widget .tpf-partial button {font-size:12px;padding:4px 6px}
+.tpf-widget .tpf-dots {font-size:11px}
+.tpf-widget[data-look] .tpf-hero .tpf-controls .tpf-time.tpf-over {font:600 28px/1.2 monospace;direction:ltr;white-space:nowrap;letter-spacing:-.05em}
+.tpf-widget .tpf-header .tpf-brand {min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+
+.tpf-widget button.tpp-widget-button {
+  display: flex;
+  justify-content: flex-start;
+  gap: 7px;
+  width: 100%;
+  min-height: 25px;
+  margin-block-start: 7px;
+  padding: 3px 4px;
+  font-size: 12px;
+  color: var(--sub);
+}
+.tpf-widget button.tpp-widget-button:hover { color: var(--letter); background: var(--shade); }
+.tpp-widget-icon { display: inline-flex; flex: none; }
+.tpp-widget-icon svg { width: 15px; height: 15px; }
+.tpp-widget-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpp-widget-count { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+
+.tpp-panel { display: grid; gap: 16px; }
+.tpp-panel .tpp-heading { margin: 0; padding-inline-end: 22px; }
+.tpp-panel .tpp-subheading { margin: 0; font-size: var(--font-ui-medium); }
+.tpp-section { min-width: 0; display: grid; gap: 8px; }
+.tpp-section:empty { display: none; }
+.tpp-section-heading,.tpp-tabs,.tpp-actions,.tpp-task-details,.tpp-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.tpp-section-heading { justify-content: space-between; }
+.tpp-tabs { gap: 4px; }
+.tpp-panel .tpp-tab[aria-pressed=true] {
+  color: var(--text-on-accent);
+  background-color: var(--interactive-accent);
+}
+.tpp-panel .tpp-reload { margin-inline-start: auto; }
+.tpp-list,.tpp-panel .tpp-queue-list {
+  display: grid;
+  min-height: 0;
+  max-height: min(240px,34vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.tpp-panel .tpp-queue-list { max-height: min(190px,26vh); list-style: none; }
+.tpp-choice,.tpp-queue-row {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+}
+.tpp-choice + .tpp-choice,.tpp-queue-row + .tpp-queue-row {
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+.tpp-choice { cursor: pointer; }
+.tpp-choice:hover { background-color: var(--background-modifier-hover); }
+.tpp-panel .tpp-checkbox { flex: none; margin-block: 4px; margin-inline: 0; }
+.tpp-body { display: grid; flex: 1; min-width: 0; align-content: start; gap: 3px; }
+.tpp-task-title,.tpp-task-source { overflow-wrap: anywhere; }
+.tpp-task-title { font-weight: var(--font-medium); }
+.tpp-task-source,.tpp-task-details,.tpp-status { color: var(--text-muted); font-size: var(--font-ui-small); }
+.tpp-task-details { font-variant-numeric: tabular-nums; }
+.tpp-times { gap: 5px 8px; }
+.tpp-progress { max-width: 15rem; width: 100%; }
+.tpp-status { padding: 7px 9px; }
+.tpp-queue-controls { display: flex; flex: none; gap: 3px; }
+.tpp-panel button.tpp-icon { width: 29px; padding: 4px; }
+.tpp-icon svg { width: 15px; height: 15px; }
+.tpp-actions { justify-content: flex-end; }
+.tpp-panel button.tpp-start:not(:disabled) {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.tpj-report .tpj-streaks {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:10px 0
+}
+.tpj-report .tpj-streak {
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
+  gap:2px 6px;padding:6px 9px;border:1px solid var(--line);border-radius:8px
+}
+.tpj-report .tpj-streak-title {color:var(--quiet);font-size:12px}
+.tpj-report .tpj-streak-value {font-weight:650;white-space:nowrap}
+.tpj-report .tpj-history-actions,.tpj-report .tpj-record-controls {
+  display:flex;align-items:center;gap:3px
+}
+.tpj-report .tpj-history-actions {margin-inline-start:auto;flex-wrap:wrap}
+.tpj-report button.tpj-history-add {color:var(--text-accent)}
+.tpj-report .tpj-history-line {align-items:start}
+.tpj-report .tpj-titles {display:grid;min-width:0;gap:4px}
+.tpj-report .tpj-history-line .tpj-stamp {white-space:nowrap}
+.tpj-report .tpj-partial {color:var(--quiet);font-size:11px}
+.tpj-report .tpj-record-end {text-align:end;min-width:0}
+.tpj-report .tpj-record-controls {justify-content:flex-end;margin-inline-end:-5px}
+.tpj-report button.tpj-history-icon {
+  display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0
+}
+.tpj-report .tpj-history-icon svg {width:14px;height:14px}
+.tpj-history-editor .tpj-history-form,.tpj-history-editor .tpj-form-tasks {display:grid;gap:10px}
+.tpj-history-editor .tpj-form-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tpj-history-editor .tpj-form-field {display:grid;gap:3px;min-width:0;font-size:13px}
+.tpj-history-editor .tpj-form-input {width:100%;min-width:0}
+.tpj-history-editor .tpj-form-input:not([type=text]) {direction:ltr}
+.tpj-history-editor .tpj-form-field .tpj-source {overflow-wrap:anywhere}
+.tpj-history-editor .tpj-form-option,.tpj-history-editor .tpj-form-actions {
+  display:flex;align-items:center;gap:6px
+}
+.tpj-history-editor .tpj-form-actions {justify-content:flex-end}
+.tpj-history-editor button.tpj-form-save {background:var(--interactive-accent);color:var(--text-on-accent)}
+.tpj-history-editor button.tpj-form-save:enabled:hover {
+  background:var(--interactive-accent-hover);color:var(--text-on-accent)
+}
+.tpj-history-editor button.tpj-form-remove,.tpj-history-editor .tpj-form-error {color:var(--text-error)}
+.tpj-history-editor .tpj-form-error:empty {display:none}
+.tpj-history-editor .tpj-delete-prompt {margin:0}
+.tpj-history-editor .tpj-delete-detail {color:var(--quiet);font-size:13px}

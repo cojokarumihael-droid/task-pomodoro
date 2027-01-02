@@ -1,0 +1,20 @@
+[
+  ["Планирование задач", "Task planning", "Planificar tareas", "Planifier les tâches", "Aufgabenplanung", "Planejar tarefas", "任务规划", "タスクの計画", "कार्य योजना", "تخطيط المهام"],
+  ["Текущая заметка", "Current note", "Nota actual", "Note actuelle", "Aktuelle Notiz", "Nota atual", "当前笔记", "現在のノート", "मौजूदा नोट", "الملاحظة الحالية"],
+  ["Обновить список", "Refresh tasks", "Actualizar tareas", "Actualiser les tâches", "Aufgaben aktualisieren", "Atualizar tarefas", "刷新任务", "タスクを更新", "कार्य सूची रीफ़्रेश करें", "تحديث المهام"],
+  ["Начать фокус", "Start focus", "Empezar a concentrarse", "Démarrer la session", "Fokus starten", "Iniciar foco", "开始专注", "集中を開始", "फ़ोकस शुरू करें", "بدء التركيز"],
+  ["Добавить в очередь", "Add to queue", "Añadir a la cola", "Ajouter à la file", "Zur Warteschlange hinzufügen", "Adicionar à fila", "加入队列", "キューに追加", "कतार में जोड़ें", "إضافة إلى قائمة الانتظار"],
+  ["Загрузка задач…", "Loading tasks…", "Cargando tareas…", "Chargement des tâches…", "Aufgaben werden geladen…", "Carregando tarefas…", "正在加载任务…", "タスクを読み込み中…", "कार्य लोड हो रहे हैं…", "جارٍ تحميل المهام…"],
+  ["Не удалось загрузить задачи", "Could not load tasks", "No se pudieron cargar las tareas", "Impossible de charger les tâches", "Aufgaben konnten nicht geladen werden", "Não foi possível carregar as tarefas", "无法加载任务", "タスクを読み込めませんでした", "कार्य लोड नहीं हो सके", "تعذّر تحميل المهام"],
+  ["Нет открытых задач", "No open tasks", "No hay tareas pendientes", "Aucune tâche ouverte", "Keine offenen Aufgaben", "Nenhuma tarefa em aberto", "没有待办任务", "未完了のタスクはありません", "कोई खुला कार्य नहीं है", "لا توجد مهام مفتوحة"],
+  ["Текущие задачи", "Current tasks", "Tareas actuales", "Tâches en cours", "Aktuelle Aufgaben", "Tarefas atuais", "当前任务", "現在のタスク", "मौजूदा कार्य", "المهام الحالية"],
+  ["Очередь задач", "Task queue", "Cola de tareas", "File d’attente", "Aufgabenwarteschlange", "Fila de tarefas", "任务队列", "タスクキュー", "कार्य कतार", "قائمة انتظار المهام"],
+  ["Очередь пуста", "Queue is empty", "La cola está vacía", "La file est vide", "Die Warteschlange ist leer", "A fila está vazia", "队列为空", "キューは空です", "कतार खाली है", "قائمة الانتظار فارغة"],
+  ["Начать следующую", "Start next task", "Empezar la siguiente tarea", "Démarrer la tâche suivante", "Nächste Aufgabe starten", "Iniciar a próxima tarefa", "开始下一项任务", "次のタスクを開始", "अगला कार्य शुरू करें", "بدء المهمة التالية"],
+  ["Выше", "Move up", "Subir", "Déplacer vers le haut", "Nach oben verschieben", "Mover para cima", "上移", "上に移動", "ऊपर ले जाएँ", "نقل لأعلى"],
+  ["Ниже", "Move down", "Bajar", "Déplacer vers le bas", "Nach unten verschieben", "Mover para baixo", "下移", "下に移動", "नीचे ले जाएँ", "نقل لأسفل"],
+  ["Убрать из очереди", "Remove from queue", "Quitar de la cola", "Retirer de la file", "Aus der Warteschlange entfernen", "Remover da fila", "从队列中移除", "キューから削除", "कतार से हटाएँ", "إزالة من قائمة الانتظار"],
+  ["План", "Planned", "Previsto", "Prévu", "Geplant", "Planejado", "计划用时", "予定", "नियोजित", "المخطط"],
+  ["Факт", "Actual", "Real", "Réel", "Tatsächlich", "Realizado", "实际用时", "実績", "वास्तविक", "الفعلي"],
+  ["Прогресс задачи", "Task progress", "Progreso de la tarea", "Progression de la tâche", "Aufgabenfortschritt", "Progresso da tarefa", "任务进度", "タスクの進捗", "कार्य की प्रगति", "تقدم المهمة"]
+]

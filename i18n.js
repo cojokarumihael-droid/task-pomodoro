@@ -137,6 +137,7 @@ const rows = [
   ['Звук','Sound','Sonido','Son','Ton','Som','声音','サウンド','ध्वनि','الصوت']
 ];
 
+rows.push(...require('./extra.lang.json'),...require('./planner.lang.json'),...require('./history.lang.json'));
 const dictionary = new Map(rows.map(row => [row[0], row]));
 function translate(language,key) {
   const row = dictionary.get(key);

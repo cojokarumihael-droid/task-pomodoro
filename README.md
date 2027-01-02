@@ -33,6 +33,21 @@ When the Tasks plugin is active, Task Pomodoro uses its toggle API for completio
 
 Click **+5** in the expanded timer to extend a running or paused interval by five minutes. This leaves your preset and subsequent intervals unchanged.
 
+## Task planning in 1.9.0
+
+Open **Task planning** under the timer. **Current note** reads the active checklist. **Today** looks across the vault on demand for open tasks in today's dated notes or tasks with a matching `[date:: YYYY-MM-DD]`, `[due:: …]`, `[scheduled:: …]`, 📅 or ⏳ date.
+
+```markdown
+- [ ] Read the chapter [duration:: 15:30] [pomo:: 3]
+- [ ] Write the summary 🍅 2
+```
+
+- **Start focus** links all selected tasks to one session. The first selection sets the interval. Each linked task gets one completion, with the time split equally to the nearest second. The overall total increases by one. Progress groups tasks by note and title across all dates.
+- **Add to queue** stores tasks in order. Move or remove entries before their turn. **Start next** takes the first task. Finishing focus picks the next queued task for the following interval. Checking off a task remains manual.
+- Use **Intervals** to set each timer from 00:01 to 180:00 and choose 1–16 focus sessions per cycle. Presets store whole minutes. **Overtime** counts up after the alert until you click ✓. This replaces automatic switching. The recorded duration is capped at 24 hours.
+- Stop focus after at least one second to save partial work, discard it or resume. Partial time appears in reports without a completion, heatmap credit or streak day.
+- **Background sound** has ten offline loops and a separate local upload up to 5 MB. Preview, adjust volume or continue playback through breaks. It defaults to off.
+
 ## Settings
 
 The gear opens settings. Click **Save** to apply changes.
@@ -48,7 +63,7 @@ The gear opens settings. Click **Save** to apply changes.
 
 Click the chart beside the gear or run **Task Pomodoro: Statistics**. Switch between day, week (Monday–Sunday) and month. Use the date picker to browse older periods. The heatmap has its own calendar quarter arrows. Today resets both the report and the map. Selecting a specific date in the date picker also opens its quarter. Each square represents a local day. Darker red means more completed focus sessions relative to your daily goal (default 8). Select a day to see completion times, tasks and durations.
 
-History starts with 1.8.0. Each finished focus interval counts once on the day it ends. Added minutes count. Pauses, breaks, resets and stopped intervals do not. After sleep, the timer catches up but only logs a focus interval that had actually started before the gap.
+History starts with 1.8.0. Each finished focus interval counts once on the day it ends. Added minutes count. Pauses, breaks, resets and discarded intervals do not. After sleep, the timer catches up but only logs a focus interval that had actually started before the gap.
 
 **Tasks** groups completed focus sessions by note and task title, showing the number of sessions and total focus time. **History** lists each session separately with its end time and duration, newest first. Checking a task in Markdown does not create a session.
 
@@ -63,11 +78,15 @@ period: day
 - In **Statistics and daily notes**, set the daily goal and filename format (e.g. `DD.MM.YYYY`). For optional property updates, enable **Write to properties** and choose a vault-relative folder. Subfolders are included. Only a single matching existing note is eligible. No notes are created.
 - On save and after completing focus, the plugin writes the day's **totals** to `work-time` (minutes, optionally decimal hours) and `pomodoros`. Both names are customizable. Start with empty fields. If a field conflicts with an existing or manually edited value, both updates are skipped. Disabling writes leaves previous values in place.
 
+**History** supports manual additions, edits and confirmed deletion. Use **Export CSV** for the selected period. The current and best streaks count consecutive local days with completed intervals.
+
+**Log sessions to daily note** writes a managed block under a unique Markdown heading. Enter the heading without #. Enable heading creation only if desired. The one-line template supports `{start}`, `{end}`, `{duration}`, `{task}` and `{date}`. When the start time is unavailable it is estimated from the end and duration. Keep personal notes outside the two HTML markers. Manual changes inside the block stop further updates. Edits to history update affected days when logging is enabled.
+
 ## Privacy and storage
 
-The plugin works offline and requires no account. It sends no analytics or network requests. It reads the active note for tasks. Automatic note edits are off by default. The plugin's `data.json` stores settings, the current session, any pinned task's original text, path and line, local history (completion time, duration, task title and path), and property update records. If you publish your vault, exclude this file.
+The plugin works offline and requires no account. It sends no analytics or network requests. It reads the active note and scans other notes on demand for Today. Automatic note edits are off by default. The plugin's `data.json` stores settings, the current session, any pinned task's original text, path and line, local history (completion time, duration, task title and path), the queue, generated journal blocks and property update records. If you publish your vault, exclude this file.
 
-For a custom alert, the file picker lets you select an audio file outside the vault. The plugin stores a copy in local IndexedDB on this device. Only its name and identifier go into the settings file. Import the sound again on other devices.
+For a custom alert or background, the file picker lets you select an audio file outside the vault. The plugin stores a copy in local IndexedDB on this device. Only its name and identifier go into the settings file. Import the sound again on other devices.
 
 ## Build and test
 
@@ -79,7 +98,7 @@ npm run build
 npm test
 ```
 
-This bundles the included `timer.wasm`, JavaScript modules and WAV files into `main.js`. To rebuild the timer from Rust source, install Rust with rustup and run:
+This bundles the included `timer.wasm`, JavaScript modules and WAV/MP3 files into `main.js`. To rebuild the timer from Rust source, install Rust with rustup and run:
 
 ```sh
 rustup toolchain install 1.101.0 --profile minimal --target wasm32-unknown-unknown

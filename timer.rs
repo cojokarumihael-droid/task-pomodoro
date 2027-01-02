@@ -24,9 +24,9 @@ pub extern "C" fn remaining(total: u32, saved: u32, started: f64, now: f64) -> u
 }
 
 #[no_mangle]
-pub extern "C" fn next_phase(phase: u32, completed_before: u32) -> u32 {
+pub extern "C" fn next_phase(phase: u32, completed_before: u32, cycle: u32) -> u32 {
     match phase {
-        0 if completed_before % 4 == 3 => 2,
+        0 if completed_before + 1 >= cycle.clamp(1, 16) => 2,
         0 => 1,
         _ => 0,
     }
@@ -35,4 +35,9 @@ pub extern "C" fn next_phase(phase: u32, completed_before: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn seconds(ms: u32) -> u32 {
     ms.div_ceil(1000)
+}
+
+#[no_mangle]
+pub extern "C" fn interval(minutes: u32, seconds: u32) -> u32 {
+    (minutes.min(180) * 60 + seconds.min(59)).clamp(1, 10_800) * 1000
 }
